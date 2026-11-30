@@ -33,6 +33,7 @@ export const maxDuration = 60;
 const MAX_REQUEST_BYTES = 256 * 1024;
 const ISSUER_RNC = "132071506";
 const AUTH_TRANSPORT_RETRIES = 3;
+const SAFE_READ_RETRIES = 3;
 
 const APPROVED_DOCUMENTS = Object.freeze({
   E310000000008: Object.freeze({
@@ -177,6 +178,27 @@ async function authenticateProductionWithRetry(config: {
   throw lastError;
 }
 
+async function retrySafeDgiiRead<T>(operation: () => Promise<T>): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= SAFE_READ_RETRIES; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error: unknown) {
+      lastError = error;
+      if (
+        !(error instanceof DgiiGatewayError) ||
+        error.afterPossibleReceipt ||
+        !["network", "timeout"].includes(error.type) ||
+        attempt === SAFE_READ_RETRIES
+      ) {
+        throw error;
+      }
+      await delay(750 * 2 ** attempt);
+    }
+  }
+  throw lastError;
+}
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const access = authorizeDgiiTest(request);
   if (!access.authorized) return access.response;
@@ -284,15 +306,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       p12Base64,
       certificatePassword,
     });
-    const existing = await queryTrackIds(
-      identity.issuerRnc,
-      identity.encf,
-      session.token,
-      "ecf",
+    const existing = await retrySafeDgiiRead(() =>
+      queryTrackIds(
+        identity.issuerRnc,
+        identity.encf,
+        session.token,
+        "ecf",
+      ),
     );
     const existingStatuses = await Promise.all(
       existing.candidates.slice(0, 5).map((candidate) =>
-        queryEcfResult(candidate.trackId, session.token, "ecf")
+        retrySafeDgiiRead(() =>
+          queryEcfResult(candidate.trackId, session.token, "ecf"),
+        )
       ),
     );
     const reusableRejectedSequence =
@@ -377,7 +403,30 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }, 202);
     }
 
-    const status = await queryEcfResult(reception.trackId, session.token, "ecf");
+    let status: Awaited<ReturnType<typeof queryEcfResult>>;
+    try {
+      status = await retrySafeDgiiRead(() =>
+        queryEcfResult(reception.trackId as string, session.token, "ecf"),
+      );
+    } catch (error: unknown) {
+      if (!(error instanceof DgiiGatewayError)) throw error;
+      return noStoreJson({
+        success: true,
+        timestamp: new Date().toISOString(),
+        ...executionContext(),
+        targetEnvironment: "ecf",
+        stage: "submitted_status_pending",
+        submittedNow: true,
+        issuerRnc: identity.issuerRnc,
+        buyerRnc: identity.buyerRnc,
+        encf: identity.encf,
+        sha256: raw.sha256,
+        reception,
+        status: null,
+        fiscallyAccepted: false,
+        warning: "O e-CF foi recebido; consultar o TrackId sem repetir o envio.",
+      }, 202);
+    }
     return noStoreJson({
       success: true,
       timestamp: new Date().toISOString(),
