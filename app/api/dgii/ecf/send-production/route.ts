@@ -18,7 +18,7 @@ import {
   queryTrackIds,
   submitEcf,
 } from "@/lib/dgii/ecf/gateway";
-import { validateEcf31Xsd } from "@/lib/dgii/ecf/xsd";
+import { ECF_SCHEMAS, validateDgiiXsd } from "@/lib/dgii/ecf/xsd";
 import {
   loadSigningMaterial,
   verifyXmlSignature,
@@ -37,14 +37,27 @@ const APPROVED_DOCUMENTS = Object.freeze({
   E310000000008: Object.freeze({
     sha256: "d1eb04993f257c49d4922126c659977d811072411ad29661f57e29f8aec2b585",
     buyerRnc: "101807687",
+    type: "31",
   }),
   E310000000009: Object.freeze({
     sha256: "a87d594a8e02625a35815a5cd26482e7adbbfffbfc9ff310a8350cb2f9a8803e",
     buyerRnc: "122011226",
+    type: "31",
   }),
   E310000000010: Object.freeze({
     sha256: "66a20e9c841b9381a69cc2198ae97ac246c5d86ff42ff846b7b0759f522c1df6",
     buyerRnc: "101001577",
+    type: "31",
+  }),
+  E340000000001: Object.freeze({
+    sha256: "77466ebb392fea3424fcb1e215ed694902b41e04526acb5a35e0778a1ecb6669",
+    buyerRnc: "101807687",
+    type: "34",
+  }),
+  E340000000002: Object.freeze({
+    sha256: "2b1e541bb09d4c701629262d3add408a7d5a83275ef6c56fb067a10c00bcb9f4",
+    buyerRnc: "122011226",
+    type: "34",
   }),
 });
 
@@ -192,7 +205,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     identity.issuerRnc !== ISSUER_RNC ||
     identity.encf !== raw.confirmEncf ||
     identity.buyerRnc !== approved.buyerRnc ||
-    identity.type !== "31"
+    identity.type !== approved.type
   ) {
     return inputError("Identidade fiscal do XML nao corresponde ao documento autorizado");
   }
@@ -212,7 +225,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const xsd = await validateEcf31Xsd(xml);
+    const schema = ECF_SCHEMAS[approved.type];
+    if (!schema) return inputError("Tipo e-CF sem XSD autorizado");
+    const xsd = await validateDgiiXsd(
+      xml,
+      schema,
+      `ecf-${approved.type}.xml`,
+    );
     if (!xsd.valid) {
       return noStoreJson({
         success: false,
@@ -220,7 +239,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         stage: "validate_xsd",
         diagnostic: {
           category: "xsd_validation",
-          message: "O XML nao passou no XSD oficial e-CF 31",
+          message: `O XML nao passou no XSD oficial e-CF ${approved.type}`,
           issues: xsd.errors,
         },
       }, 422);

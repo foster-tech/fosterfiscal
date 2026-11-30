@@ -19,6 +19,8 @@
     "certification:send": "node --env-file=.env --import tsx scripts/send-certification-set.ts",
     "production:invoices:prepare": "node --env-file=.env --import tsx scripts/generate-first-production-invoices.ts",
     "production:invoices:send": "node --env-file=.env --import tsx scripts/send-production-invoices.ts",
+    "production:credit-notes:prepare": "node --env-file=.env --import tsx scripts/generate-production-credit-notes.ts",
+    "production:credit-notes:send": "node --env-file=.env --import tsx scripts/send-production-credit-notes.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test lib/dgii/dgii.test.ts lib/dgii/ecf/ecf.test.ts lib/dgii/ecf/submission.test.ts lib/dgii/certification/gateway.test.ts lib/dgii/inbound/inbound.test.ts"
   },

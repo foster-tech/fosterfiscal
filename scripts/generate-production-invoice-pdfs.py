@@ -163,6 +163,7 @@ def paragraph(
 
 def draw_header(c: canvas.Canvas, invoice: Invoice) -> None:
     page_width, page_height = A4
+    is_credit_note = invoice.text("TipoeCF") == "34"
     c.drawImage(
         ImageReader(LOGO_PATH),
         18 * mm,
@@ -176,22 +177,37 @@ def draw_header(c: canvas.Canvas, invoice: Invoice) -> None:
 
     c.setFillColor(DEEP_INDIGO)
     c.setFont("Helvetica-Bold", 18)
-    c.drawRightString(page_width - 18 * mm, page_height - 20 * mm, "Factura")
+    c.drawRightString(
+        page_width - 18 * mm,
+        page_height - 20 * mm,
+        "Nota de Crédito" if is_credit_note else "Factura",
+    )
     c.setFillColor(TECH_BLUE)
     c.setFont("Helvetica-Bold", 8.5)
     c.drawRightString(
         page_width - 18 * mm,
         page_height - 26 * mm,
-        "Factura de Crédito Fiscal Electrónica",
+        "Nota de Crédito Electrónica"
+        if is_credit_note
+        else "Factura de Crédito Fiscal Electrónica",
     )
 
-    metadata = [
-        ("e-NCF", invoice.text("eNCF")),
-        ("Fecha de emisión", invoice.text("FechaEmision")),
-        ("Vencimiento", invoice.text("FechaLimitePago")),
-        ("Vence secuencia", invoice.text("FechaVencimientoSecuencia")),
-        ("Términos", "Crédito - 30 días"),
-    ]
+    if is_credit_note:
+        metadata = [
+            ("e-NCF", invoice.text("eNCF")),
+            ("Fecha de emisión", invoice.text("FechaEmision")),
+            ("e-NCF anulado", invoice.text("NCFModificado")),
+            ("Fecha e-NCF anulado", invoice.text("FechaNCFModificado")),
+            ("Modificación", "Anulación total"),
+        ]
+    else:
+        metadata = [
+            ("e-NCF", invoice.text("eNCF")),
+            ("Fecha de emisión", invoice.text("FechaEmision")),
+            ("Vencimiento", invoice.text("FechaLimitePago")),
+            ("Vence secuencia", invoice.text("FechaVencimientoSecuencia")),
+            ("Términos", "Crédito - 30 días"),
+        ]
     label_x = page_width - 90 * mm
     value_x = page_width - 18 * mm
     y = page_height - 34 * mm
@@ -230,7 +246,11 @@ def draw_buyer(c: canvas.Canvas, invoice: Invoice) -> None:
 
     c.setFillColor(TECH_BLUE)
     c.setFont("Helvetica-Bold", 7)
-    c.drawString(18 * mm, y, "FACTURAR A")
+    c.drawString(
+        18 * mm,
+        y,
+        "ACREDITAR A" if invoice.text("TipoeCF") == "34" else "FACTURAR A",
+    )
     c.setFillColor(INK)
     c.setFont("Helvetica-Bold", 8.5)
     c.drawString(18 * mm, y - 6 * mm, invoice.text("RazonSocialComprador"))
@@ -381,12 +401,20 @@ def draw_notes_and_footer(c: canvas.Canvas, invoice: Invoice) -> None:
 def output_name(invoice: Invoice) -> str:
     rnc = invoice.text("RNCComprador")
     slug = BUYER_EXTRAS.get(rnc, {}).get("slug", rnc)
-    return f"factura-{slug}-{invoice.text('eNCF')}.pdf"
+    prefix = "nota-credito" if invoice.text("TipoeCF") == "34" else "factura"
+    return f"{prefix}-{slug}-{invoice.text('eNCF')}.pdf"
 
 
 def generate(invoice: Invoice, destination: Path) -> None:
     c = canvas.Canvas(str(destination), pagesize=A4, pageCompression=1)
-    c.setTitle(f"Factura {invoice.text('eNCF')} - {invoice.text('RazonSocialComprador')}")
+    document_name = (
+        "Nota de Crédito"
+        if invoice.text("TipoeCF") == "34"
+        else "Factura"
+    )
+    c.setTitle(
+        f"{document_name} {invoice.text('eNCF')} - {invoice.text('RazonSocialComprador')}"
+    )
     c.setAuthor("Foster Fiscal")
     c.setSubject("Representación impresa de Comprobante Fiscal Electrónico")
     draw_header(c, invoice)
@@ -419,6 +447,32 @@ def _wrap_note(text: str, max_characters: int) -> list[str]:
 
 def draw_notes_and_footer(c, invoice) -> None:
     _draw_notes_and_footer_without_rst(c, invoice)
+
+    if invoice.text("TipoeCF") == "34":
+        c.saveState()
+        c.setFillColorRGB(1, 1, 1)
+        c.rect(17 * mm, 34 * mm, 176 * mm, 43 * mm, fill=1, stroke=0)
+        c.setFillColorRGB(11 / 255, 20 / 255, 68 / 255)
+        c.setFont("Helvetica-Bold", 7)
+        c.drawString(18 * mm, 72 * mm, "ANULACIÓN TOTAL")
+        c.setFont("Helvetica", 6.5)
+        c.drawString(
+            18 * mm,
+            64 * mm,
+            f"Esta nota anula en su totalidad el e-NCF {invoice.text('NCFModificado')}.",
+        )
+        c.drawString(
+            18 * mm,
+            58 * mm,
+            f"Motivo: {invoice.text('RazonModificacion')}",
+        )
+        c.drawString(
+            18 * mm,
+            52 * mm,
+            f"Fecha del comprobante anulado: {invoice.text('FechaNCFModificado')}.",
+        )
+        c.restoreState()
+        return
 
     retained_itbis = money(invoice.text("TotalITBIS"))
     net_payable = money(invoice.text("MontoGravadoTotal"))
@@ -484,7 +538,7 @@ def main() -> None:
     for entry in manifest["invoices"]:
         source = Path(entry["output"])
         invoice = Invoice(source=source, root=ET.parse(source).getroot())
-        if invoice.text("TipoeCF") != "31":
+        if invoice.text("TipoeCF") not in {"31", "34"}:
             raise ValueError(f"Tipo e-CF inesperado em {source}")
         if invoice.text("RNCEmisor") != COMPANY_RNC:
             raise ValueError(f"RNC emissor inesperado em {source}")
