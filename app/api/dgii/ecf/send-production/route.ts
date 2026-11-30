@@ -295,8 +295,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         queryEcfResult(candidate.trackId, session.token, "ecf")
       ),
     );
+    const reusableRejectedSequence =
+      existingStatuses.length > 0 &&
+      existingStatuses.every(
+        (status) =>
+          status.normalizedStatus === "rejected" &&
+          status.sequenceUsed === false &&
+          status.messages.some((message) => message.code === 135),
+      );
 
-    if (existing.candidates.length > 0) {
+    if (existing.candidates.length > 0 && !reusableRejectedSequence) {
       return noStoreJson({
         success: false,
         timestamp: new Date().toISOString(),
@@ -310,6 +318,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         buyerRnc: identity.buyerRnc,
         encf: identity.encf,
         sha256: raw.sha256,
+        reusableRejectedSequence,
         trackIds: existing.candidates,
         statuses: existingStatuses,
         fiscallyAccepted: existingStatuses.some((status) =>
@@ -338,6 +347,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           tokenReceived: true,
           expiresAt: session.authentication.expiresAt,
         },
+        reusableRejectedSequence,
+        previousTrackIds: reusableRejectedSequence ? existing.candidates : [],
+        previousStatuses: reusableRejectedSequence ? existingStatuses : [],
       }, 200);
     }
 

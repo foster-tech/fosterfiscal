@@ -143,7 +143,9 @@ async function main(): Promise<void> {
       sha256: entry.sha256,
       response,
     });
-    if (response.success !== true) break;
+    const reconciledExistingSequence =
+      operation === "preflight" && response.stage === "sequence_already_used";
+    if (response.success !== true && !reconciledExistingSequence) break;
   }
 
   const output = {
@@ -165,7 +167,15 @@ async function main(): Promise<void> {
   console.log(JSON.stringify(output, null, 2));
 
   if (results.length !== manifest.invoices.length) process.exitCode = 2;
-  if (results.some((entry) => entry.response.success !== true)) process.exitCode = 2;
+  if (
+    results.some(
+      (entry) =>
+        entry.response.success !== true &&
+        !(operation === "preflight" && entry.response.fiscallyAccepted === true),
+    )
+  ) {
+    process.exitCode = 2;
+  }
 }
 
 main().catch((error: unknown) => {
