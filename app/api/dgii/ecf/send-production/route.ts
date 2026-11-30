@@ -32,6 +32,7 @@ export const maxDuration = 60;
 
 const MAX_REQUEST_BYTES = 256 * 1024;
 const ISSUER_RNC = "132071506";
+const AUTH_TRANSPORT_RETRIES = 3;
 
 const APPROVED_DOCUMENTS = Object.freeze({
   E310000000008: Object.freeze({
@@ -145,6 +146,37 @@ function approvedEncf(value: unknown): value is ApprovedEncf {
   return typeof value === "string" && value in APPROVED_DOCUMENTS;
 }
 
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function authenticateProductionWithRetry(config: {
+  p12Base64: string;
+  certificatePassword: string;
+}) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= AUTH_TRANSPORT_RETRIES; attempt += 1) {
+    try {
+      return await authenticateDgii({
+        ...config,
+        environment: "ecf",
+        requestTimeoutMs: 60_000,
+      });
+    } catch (error: unknown) {
+      lastError = error;
+      if (
+        !(error instanceof DgiiAuthenticationError) ||
+        error.category !== "transport" ||
+        attempt === AUTH_TRANSPORT_RETRIES
+      ) {
+        throw error;
+      }
+      await delay(750 * 2 ** attempt);
+    }
+  }
+  throw lastError;
+}
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const access = authorizeDgiiTest(request);
   if (!access.authorized) return access.response;
@@ -248,11 +280,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const material = await loadSigningMaterial(p12Base64, certificatePassword);
     verifyXmlSignature(xml, material, "ECF");
 
-    const session = await authenticateDgii({
+    const session = await authenticateProductionWithRetry({
       p12Base64,
       certificatePassword,
-      environment: "ecf",
-      requestTimeoutMs: 60_000,
     });
     const existing = await queryTrackIds(
       identity.issuerRnc,
