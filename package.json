@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "db:migrate:invoices": "node --env-file=.env --import tsx scripts/apply-invoice-migration.ts",
+    "db:sequences:register": "node --env-file=.env --import tsx scripts/register-dgii-sequences.ts",
     "certification:prepare": "node --env-file=.env --import tsx scripts/prepare-certification-set.ts",
     "certification:auth": "node --env-file=.env --import tsx scripts/test-certification-auth.ts",
     "certification:approval:prepare": "node --env-file=.env --import tsx scripts/prepare-commercial-approvals.ts",

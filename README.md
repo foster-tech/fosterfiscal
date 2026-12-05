@@ -593,7 +593,7 @@ no rascunho e a frase literal:
 
 ### Banco e sequências
 
-Execute `migrations/003_generic_invoice_drafts.sql`. Depois cadastre uma faixa
+Execute `npm run db:migrate:invoices` para aplicar as migrações 003 e 004. Depois cadastre uma faixa
 que a DGII tenha autorizado para o ambiente correto. Exemplo ilustrativo — não
 copie números de sequência sem conferir a autorização oficial:
 

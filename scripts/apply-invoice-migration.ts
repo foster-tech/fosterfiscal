@@ -10,7 +10,7 @@ async function main(): Promise<void> {
   const sql = postgres(connectionString, {
     max: 1,
     prepare: false,
-    connect_timeout: 10,
+    connect_timeout: 30,
     idle_timeout: 10,
   });
   try {
@@ -32,12 +32,12 @@ async function main(): Promise<void> {
       return;
     }
 
-    const migration = await readFile(
-      path.resolve("migrations/003_generic_invoice_drafts.sql"),
-      "utf8",
-    );
+    const migrations = await Promise.all([
+      "003_generic_invoice_drafts.sql",
+      "004_authorized_sequence_ranges.sql",
+    ].map((fileName) => readFile(path.resolve("migrations", fileName), "utf8")));
     await sql.begin(async (transaction) => {
-      await transaction.unsafe(migration);
+      for (const migration of migrations) await transaction.unsafe(migration);
     });
     const after = await sql<{
       drafts: string | null;
