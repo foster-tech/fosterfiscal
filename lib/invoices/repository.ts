@@ -1,0 +1,192 @@
+import postgres from "postgres";
+
+import type { JsonObject, SubmissionEnvironment } from "@/lib/dgii/ecf/submission-types";
+import type {
+  DraftCreateResult,
+  InvoiceDraftInsert,
+  InvoiceDraftRecord,
+  InvoiceDraftStatus,
+  InvoiceRepository,
+} from "./types";
+
+type DraftRow = {
+  id: string;
+  environment: string;
+  issuer_rnc: string;
+  document_type: number;
+  idempotency_key: string;
+  input_hash: string;
+  payload: InvoiceDraftRecord["payload"];
+  totals: InvoiceDraftRecord["totals"];
+  status: InvoiceDraftStatus;
+  confirmation_expires_at: Date;
+  encf: string | null;
+  sequence_expiration_date: string | Date | null;
+  submission_id: string | null;
+  diagnostic: JsonObject | null;
+  created_at: Date;
+  updated_at: Date;
+};
+
+type SequenceRow = {
+  id: string;
+  prefix: string;
+  next_number: string | number;
+  end_number: string | number;
+  expires_on: string | Date;
+};
+
+let client: ReturnType<typeof postgres> | undefined;
+
+function database(): ReturnType<typeof postgres> {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error("DATABASE_URL nao configurada");
+  client ??= postgres(connectionString, {
+    max: 2,
+    prepare: false,
+    connect_timeout: 10,
+    idle_timeout: 20,
+  });
+  return client;
+}
+
+function isoDate(value: string | Date | null): string | null {
+  if (!value) return null;
+  if (typeof value === "string") return value.slice(0, 10);
+  return value.toISOString().slice(0, 10);
+}
+
+function record(row: DraftRow): InvoiceDraftRecord {
+  if ((row.environment !== "testecf" && row.environment !== "ecf") || row.document_type !== 31) {
+    throw new Error("Rascunho fiscal persistido com escopo inesperado");
+  }
+  return {
+    id: row.id,
+    environment: row.environment as SubmissionEnvironment,
+    issuerRnc: row.issuer_rnc,
+    documentType: 31,
+    idempotencyKey: row.idempotency_key,
+    inputHash: row.input_hash,
+    payload: row.payload,
+    totals: row.totals,
+    status: row.status,
+    confirmationExpiresAt: row.confirmation_expires_at,
+    encf: row.encf,
+    sequenceExpirationDate: isoDate(row.sequence_expiration_date),
+    submissionId: row.submission_id,
+    diagnostic: row.diagnostic,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export class PostgresInvoiceRepository implements InvoiceRepository {
+  async create(input: InvoiceDraftInsert): Promise<DraftCreateResult> {
+    const sql = database();
+    const inserted = await sql<DraftRow[]>`
+      INSERT INTO invoice_drafts (
+        id, environment, issuer_rnc, document_type, idempotency_key,
+        input_hash, payload, totals, status, confirmation_expires_at
+      ) VALUES (
+        ${input.id}, ${input.environment}, ${input.issuerRnc}, ${input.documentType},
+        ${input.idempotencyKey}, ${input.inputHash}, ${sql.json(input.payload)},
+        ${sql.json(input.totals)}, 'draft', ${input.confirmationExpiresAt}
+      )
+      ON CONFLICT DO NOTHING
+      RETURNING *
+    `;
+    if (inserted[0]) return { kind: "created", record: record(inserted[0]) };
+
+    const rows = await sql<DraftRow[]>`
+      SELECT * FROM invoice_drafts
+      WHERE environment = ${input.environment}
+        AND idempotency_key = ${input.idempotencyKey}
+      LIMIT 1
+    `;
+    if (!rows[0]) throw new Error("Nao foi possivel resolver o conflito do rascunho");
+    const existing = record(rows[0]);
+    return existing.inputHash === input.inputHash
+      ? { kind: "existing", record: existing }
+      : { kind: "idempotency_conflict", record: existing };
+  }
+
+  async findById(id: string): Promise<InvoiceDraftRecord | null> {
+    const rows = await database()<DraftRow[]>`
+      SELECT * FROM invoice_drafts WHERE id = ${id} LIMIT 1
+    `;
+    return rows[0] ? record(rows[0]) : null;
+  }
+
+  async reserveSequence(id: string): Promise<InvoiceDraftRecord> {
+    return database().begin(async (tx) => {
+      const drafts = await tx<DraftRow[]>`
+        SELECT * FROM invoice_drafts WHERE id = ${id} FOR UPDATE
+      `;
+      const draft = drafts[0];
+      if (!draft) throw new Error("invoice_not_found");
+      if (draft.encf && draft.sequence_expiration_date) {
+        const rows = await tx<DraftRow[]>`
+          UPDATE invoice_drafts SET status = 'issuing', updated_at = NOW()
+          WHERE id = ${id} RETURNING *
+        `;
+        return record(rows[0]);
+      }
+      if (draft.status !== "draft") throw new Error("invoice_not_issuable");
+
+      const sequences = await tx<SequenceRow[]>`
+        SELECT id, prefix, next_number, end_number, expires_on
+        FROM dgii_ecf_sequences
+        WHERE environment = ${draft.environment}
+          AND issuer_rnc = ${draft.issuer_rnc}
+          AND document_type = ${draft.document_type}
+          AND active = true
+          AND expires_on >= CURRENT_DATE
+          AND next_number <= end_number
+        ORDER BY expires_on, next_number
+        LIMIT 1
+        FOR UPDATE
+      `;
+      const sequence = sequences[0];
+      if (!sequence) throw new Error("sequence_unavailable");
+      const nextNumber = Number(sequence.next_number);
+      const digits = 13 - sequence.prefix.length;
+      const encf = `${sequence.prefix}${String(nextNumber).padStart(digits, "0")}`;
+      if (!/^E31\d{10}$/.test(encf)) throw new Error("sequence_invalid");
+
+      await tx`
+        UPDATE dgii_ecf_sequences
+        SET next_number = next_number + 1, updated_at = NOW()
+        WHERE id = ${sequence.id}
+      `;
+      const rows = await tx<DraftRow[]>`
+        UPDATE invoice_drafts SET
+          encf = ${encf},
+          sequence_expiration_date = ${isoDate(sequence.expires_on)},
+          status = 'issuing',
+          updated_at = NOW()
+        WHERE id = ${id}
+        RETURNING *
+      `;
+      return record(rows[0]);
+    });
+  }
+
+  async updateAfterSubmission(
+    id: string,
+    submissionId: string | null,
+    status: InvoiceDraftStatus,
+    diagnostic: JsonObject | null = null,
+  ): Promise<InvoiceDraftRecord> {
+    const rows = await database()<DraftRow[]>`
+      UPDATE invoice_drafts SET
+        submission_id = COALESCE(${submissionId}, submission_id),
+        status = ${status},
+        diagnostic = ${diagnostic ? database().json(diagnostic) : null},
+        updated_at = NOW()
+      WHERE id = ${id}
+      RETURNING *
+    `;
+    if (!rows[0]) throw new Error("invoice_not_found");
+    return record(rows[0]);
+  }
+}

@@ -1,4 +1,5 @@
-export const DGII_TARGET_ENVIRONMENT = "testecf" as const;
+export type SubmissionEnvironment = "testecf" | "ecf";
+export const DGII_TARGET_ENVIRONMENT: SubmissionEnvironment = "testecf";
 
 export type JsonValue =
   | string
@@ -29,7 +30,7 @@ export type StoredDgiiMessage = {
 
 export type SubmissionRecord = {
   id: string;
-  environment: typeof DGII_TARGET_ENVIRONMENT;
+  environment: SubmissionEnvironment;
   issuerRnc: string;
   encf: string;
   idempotencyKey: string;

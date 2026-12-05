@@ -2,13 +2,13 @@ import postgres from "postgres";
 
 import {
   ClaimResult,
-  DGII_TARGET_ENVIRONMENT,
   SubmissionInsert,
   JsonObject,
   SubmissionPatch,
   SubmissionRecord,
   SubmissionRepository,
   SubmissionStatus,
+  SubmissionEnvironment,
   StoredDgiiMessage,
 } from "./submission-types";
 
@@ -52,12 +52,12 @@ function database(): ReturnType<typeof postgres> {
 }
 
 function record(row: DbRow): SubmissionRecord {
-  if (row.environment !== DGII_TARGET_ENVIRONMENT) {
+  if (row.environment !== "testecf" && row.environment !== "ecf") {
     throw new Error("Ambiente persistido inesperado");
   }
   return {
     id: row.id,
-    environment: DGII_TARGET_ENVIRONMENT,
+    environment: row.environment as SubmissionEnvironment,
     issuerRnc: row.issuer_rnc,
     encf: row.encf,
     idempotencyKey: row.idempotency_key,

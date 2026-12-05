@@ -540,6 +540,80 @@ TrackId e consulta seu estado. Nenhum candidato mantém o resultado indeterminad
 para nova consulta posterior; múltiplos candidatos exigem revisão manual. O
 sistema deliberadamente não promete semântica “exactly once”.
 
+## API genérica de faturas para ChatGPT
+
+A API cria primeiro um rascunho não fiscal. Ela calcula os totais no servidor,
+salva os dados no PostgreSQL e retorna um token de confirmação com validade de
+30 minutos. Nenhum e-NCF é consumido nessa etapa.
+
+Rotas:
+
+- `POST /api/invoices/drafts` — cria o rascunho;
+- `GET /api/invoices/{id}` — consulta o rascunho ou fatura;
+- `POST /api/invoices/{id}/transmit` — reserva e-NCF, assina e transmite;
+- `GET /api/invoices/{id}/status` — consulta o resultado oficial;
+- `GET /api/openapi` — contrato OpenAPI para uma Action do ChatGPT.
+
+Todas as rotas fiscais aceitam `Authorization: Bearer <FISCAL_API_TOKEN>` ou
+`x-fiscal-api-token`. A criação também exige `Idempotency-Key`.
+
+Exemplo de rascunho:
+
+```json
+{
+  "documentType": 31,
+  "document": {
+    "incomeType": "01",
+    "paymentType": 1,
+    "amountsIncludeTax": false
+  },
+  "buyer": {
+    "rnc": "133286556",
+    "legalName": "Cliente de Exemplo SRL"
+  },
+  "items": [{
+    "name": "Consultoria",
+    "kind": 2,
+    "billingIndicator": 1,
+    "quantity": "2.00",
+    "unitPrice": "10000.0000"
+  }]
+}
+```
+
+Depois que o usuário confirmar, envie para a rota `transmit` o token retornado
+no rascunho e a frase literal:
+
+```json
+{
+  "confirmation": "TRANSMITIR PARA DGII",
+  "confirmationToken": "token-retornado-no-rascunho"
+}
+```
+
+### Banco e sequências
+
+Execute `migrations/003_generic_invoice_drafts.sql`. Depois cadastre uma faixa
+que a DGII tenha autorizado para o ambiente correto. Exemplo ilustrativo — não
+copie números de sequência sem conferir a autorização oficial:
+
+```sql
+INSERT INTO dgii_ecf_sequences (
+  id, environment, issuer_rnc, document_type, prefix,
+  next_number, end_number, expires_on
+) VALUES (
+  '00000000-0000-4000-8000-000000000031',
+  'testecf', '132071506', 31, 'E31',
+  1, 1000, DATE '2027-12-31'
+);
+```
+
+O `UPDATE` do contador e a associação do e-NCF ao rascunho acontecem na mesma
+transação com bloqueio de linha. Produção requer simultaneamente
+`FISCAL_DGII_ENVIRONMENT=ecf` e `DGII_ENABLE_PRODUCTION_SUBMISSION=true`.
+A transmissão também rejeita datas de emissão futuras considerando o dia civil
+da República Dominicana; essa validação ocorre antes de reservar o e-NCF.
+
 ## Validação local
 
 ```bash
@@ -565,8 +639,9 @@ Os testes de submissão usam transporte e repositório simulados; `npm test` e
 
 ## Limites desta fase
 
-Continuam não implementados: endpoints fiscais de produção, emissão comercial,
-PDF/QR Code, interface de proformas e administração de faixas/e-NCF. A tabela
-impede duplicidade local, mas não substitui a gestão fiscal completa de
-sequências. Esta fase não envia automaticamente ao receptor e não transforma o
-resultado de pré-certificação em autorização de produção.
+A API genérica suporta atualmente e-CF tipo 31, o tipo implementado pelo gerador
+e XSD desta fase. Ainda não gera representação impressa/PDF/QR pela nova rota,
+não envia automaticamente ao receptor e não oferece tela administrativa para
+cadastrar faixas. O ambiente de produção existe, mas permanece bloqueado por
+configuração explícita e só deve ser ativado após cadastrar sequências realmente
+autorizadas pela DGII.

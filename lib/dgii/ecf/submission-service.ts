@@ -1,18 +1,21 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import {
+  authenticateDgii,
   authenticateDgiiTest,
   DgiiAuthenticationError,
   DgiiAuthSession,
 } from "../authentication";
 import { Ecf31Input, parseEcf31Input, prepareEcf31 } from "./prepare";
 import {
+  DgiiEcfEnvironment,
   DgiiGatewayError,
   DgiiStatusResult,
-  queryEcfResultTest,
+  queryEcfResult,
+  queryTrackIds,
   queryTrackIdsTest,
   ReceptionResult,
-  submitEcfTest,
+  submitEcf,
 } from "./gateway";
 import { encryptSignedXml, loadStorageEncryptionKey } from "./storage-crypto";
 import {
@@ -23,6 +26,7 @@ import {
 
 export type SubmissionServiceConfig = {
   enabled: boolean;
+  environment?: "testecf" | "ecf";
   p12Base64: string;
   certificatePassword: string;
   storageEncryptionKeyBase64: string;
@@ -130,6 +134,16 @@ function authConfig(config: SubmissionServiceConfig) {
   };
 }
 
+function targetEnvironment(config: SubmissionServiceConfig): "testecf" | "ecf" {
+  return config.environment ?? DGII_TARGET_ENVIRONMENT;
+}
+
+function defaultAuthenticate(environment: DgiiEcfEnvironment) {
+  if (environment === "testecf") return authenticateDgiiTest;
+  return (config: { p12Base64: string; certificatePassword: string }) =>
+    authenticateDgii({ ...config, environment });
+}
+
 function publicRecord(record: SubmissionRecord, replay: boolean) {
   return {
     id: record.id,
@@ -163,16 +177,17 @@ async function prepareAndIdentify(
   return { prepared, input: parsedInput(raw) };
 }
 
-export async function sendTestEcf(
+export async function sendEcf(
   raw: unknown,
   idempotencyHeader: string | null,
   config: SubmissionServiceConfig,
   dependencies: SubmissionDependencies,
 ) {
+  const environment = targetEnvironment(config);
   if (!config.enabled) {
     throw new SubmissionServiceError(
       "submission_disabled",
-      "O envio testecf esta desabilitado no servidor",
+      `O envio ${environment} esta desabilitado no servidor`,
       503,
     );
   }
@@ -200,7 +215,7 @@ export async function sendTestEcf(
   const encryptedXml = encryptSignedXml(prepared.xml, encryptionKey);
   const claim = await dependencies.repository.claim({
     id: randomUUID(),
-    environment: DGII_TARGET_ENVIRONMENT,
+    environment,
     issuerRnc: input.issuer.rnc,
     encf: input.document.eNCF,
     idempotencyKey,
@@ -228,7 +243,7 @@ export async function sendTestEcf(
   }
   if (claim.kind === "existing") return publicRecord(claim.record, true);
 
-  const authenticate = dependencies.authenticate ?? authenticateDgiiTest;
+  const authenticate = dependencies.authenticate ?? defaultAuthenticate(environment);
   let session: DgiiAuthSession;
   try {
     session = await authenticate(authConfig(config));
@@ -241,7 +256,7 @@ export async function sendTestEcf(
     return publicRecord(updated, false);
   }
 
-  const submit = dependencies.submit ?? submitEcfTest;
+  const submit = dependencies.submit ?? ((input) => submitEcf(input, environment));
   await dependencies.repository.update(claim.record.id, {
     status: "indeterminate",
     submittedAt: (dependencies.now ?? (() => new Date()))(),
@@ -292,21 +307,31 @@ export async function sendTestEcf(
   }
 }
 
+export function sendTestEcf(
+  raw: unknown,
+  idempotencyHeader: string | null,
+  config: SubmissionServiceConfig,
+  dependencies: SubmissionDependencies,
+) {
+  return sendEcf(raw, idempotencyHeader, { ...config, environment: "testecf" }, dependencies);
+}
+
 async function authenticateForQuery(
   config: SubmissionServiceConfig,
   dependencies: SubmissionDependencies,
 ): Promise<DgiiAuthSession> {
-  const authenticate = dependencies.authenticate ?? authenticateDgiiTest;
+  const authenticate = dependencies.authenticate ?? defaultAuthenticate(targetEnvironment(config));
   return authenticate(authConfig(config));
 }
 
-export async function refreshTestEcfStatus(
+export async function refreshEcfStatus(
   id: string,
   config: SubmissionServiceConfig,
   dependencies: SubmissionDependencies,
 ) {
+  const environment = targetEnvironment(config);
   let stored = await dependencies.repository.findById(id);
-  if (!stored || stored.environment !== DGII_TARGET_ENVIRONMENT) {
+  if (!stored || stored.environment !== environment) {
     throw new SubmissionServiceError("not_found", "Submissao nao encontrada", 404);
   }
 
@@ -327,9 +352,10 @@ export async function refreshTestEcfStatus(
   }
 
   if (!stored.trackId) {
-    const queryTrackIds = dependencies.queryTrackIds ?? queryTrackIdsTest;
+    const queryTrackIdsOperation = dependencies.queryTrackIds ?? ((issuerRnc, encf, token) =>
+      queryTrackIds(issuerRnc, encf, token, environment));
     try {
-      const reconciliation = await queryTrackIds(
+      const reconciliation = await queryTrackIdsOperation(
         stored.issuerRnc,
         stored.encf,
         session.token,
@@ -369,7 +395,8 @@ export async function refreshTestEcfStatus(
     }
   }
 
-  const queryStatus = dependencies.queryStatus ?? queryEcfResultTest;
+  const queryStatus = dependencies.queryStatus ?? ((trackId, token) =>
+    queryEcfResult(trackId, token, environment));
   if (!stored.trackId) throw new Error("TrackId ausente apos reconciliacao");
   try {
     const result = await queryStatus(stored.trackId, session.token);
@@ -391,4 +418,12 @@ export async function refreshTestEcfStatus(
     });
   }
   return publicRecord(stored, false);
+}
+
+export function refreshTestEcfStatus(
+  id: string,
+  config: SubmissionServiceConfig,
+  dependencies: SubmissionDependencies,
+) {
+  return refreshEcfStatus(id, { ...config, environment: "testecf" }, dependencies);
 }
