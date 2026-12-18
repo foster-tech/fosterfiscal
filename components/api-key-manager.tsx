@@ -18,16 +18,16 @@ type ClientApiKey = {
 };
 
 const scopeOptions = [
-  ["invoices:create", "Criar rascunhos"],
-  ["invoices:read", "Consultar faturas"],
-  ["invoices:transmit", "Transmitir à DGII"],
-  ["invoices:status", "Consultar status"],
-  ["invoices:xml", "Baixar XML"],
+  ["invoices:create", "Crear borradores"],
+  ["invoices:read", "Consultar facturas"],
+  ["invoices:transmit", "Transmitir a la DGII"],
+  ["invoices:status", "Consultar estados"],
+  ["invoices:xml", "Descargar XML"],
 ] as const;
 
 function date(value: string | null): string {
   if (!value) return "Nunca";
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat("es-DO", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
 export function ApiKeyManager({ keys, certificateConfigured }: { keys: ClientApiKey[]; certificateConfigured: boolean }) {
@@ -57,7 +57,7 @@ export function ApiKeyManager({ keys, certificateConfigured }: { keys: ClientApi
     });
     const result = await response.json() as { error?: string; token?: string };
     if (!response.ok || !result.token) {
-      setError(result.error ?? "Não foi possível criar a chave.");
+      setError(result.error ?? "No fue posible crear el token.");
       setLoading(false);
       return;
     }
@@ -74,11 +74,11 @@ export function ApiKeyManager({ keys, certificateConfigured }: { keys: ClientApi
   }
 
   async function revoke(id: string, name: string) {
-    if (!window.confirm(`Revogar a chave “${name}”? Sistemas que a utilizam perderão o acesso imediatamente.`)) return;
+    if (!window.confirm(`¿Revocar el token “${name}”? Los sistemas que lo utilizan perderán el acceso inmediatamente.`)) return;
     const response = await fetch(`/api/portal/api-keys/${id}`, { method: "DELETE" });
     if (!response.ok) {
       const result = await response.json() as { error?: string };
-      setError(result.error ?? "Não foi possível revogar a chave.");
+      setError(result.error ?? "No fue posible revocar el token.");
       return;
     }
     router.refresh();
@@ -89,32 +89,32 @@ export function ApiKeyManager({ keys, certificateConfigured }: { keys: ClientApi
       {!certificateConfigured && (
         <div className="inline-alert warning">
           <Icon name="shield" />
-          <div><strong>Certificado fiscal pendente</strong><p>Você já pode criar tokens, mas a transmissão ficará bloqueada até o certificado digital ser configurado pela FosterFiscal.</p></div>
+          <div><strong>Certificado fiscal pendiente</strong><p>Ya puedes crear tokens, pero la transmisión permanecerá bloqueada hasta que FosterFiscal configure el certificado digital.</p></div>
         </div>
       )}
       {token && (
         <div className="secret-reveal" role="status">
-          <div><span><Icon name="key" /></span><div><strong>Copie seu token agora</strong><p>Por segurança, ele não poderá ser exibido novamente.</p></div></div>
+          <div><span><Icon name="key" /></span><div><strong>Copia tu token ahora</strong><p>Por seguridad, no podrá volver a mostrarse.</p></div></div>
           <div className="secret-value"><code>{token}</code><button type="button" onClick={copyToken}>{copied ? "Copiado" : "Copiar"}</button></div>
           <button className="secret-close" onClick={() => setToken("")} type="button" aria-label="Ocultar token"><Icon name="x" /></button>
         </div>
       )}
       <div className="panel-toolbar">
-        <div><h2>Tokens de acesso</h2><p>Autentique agentes de IA, integrações e sistemas internos.</p></div>
-        <button className="button primary" type="button" onClick={() => setCreating(true)}><Icon name="plus" />Novo token</button>
+        <div><h2>Tokens de acceso</h2><p>Autentica agentes de IA, integraciones y sistemas internos.</p></div>
+        <button className="button primary" type="button" onClick={() => setCreating(true)}><Icon name="plus" />Nuevo token</button>
       </div>
       {error && <div className="form-error" role="alert">{error}</div>}
       <div className="data-card">
         {keys.length === 0 ? (
-          <div className="empty-state"><span><Icon name="key" /></span><h3>Nenhum token criado</h3><p>Crie a primeira credencial para conectar um agente ou sistema à API.</p><button className="button secondary" onClick={() => setCreating(true)} type="button">Criar token</button></div>
+          <div className="empty-state"><span><Icon name="key" /></span><h3>No hay tokens creados</h3><p>Crea la primera credencial para conectar un agente o sistema con la API.</p><button className="button secondary" onClick={() => setCreating(true)} type="button">Crear token</button></div>
         ) : (
-          <div className="table-scroll"><table className="data-table"><thead><tr><th>Token</th><th>Ambiente</th><th>Último uso</th><th>Criado em</th><th>Status</th><th aria-label="Ações" /></tr></thead><tbody>
+          <div className="table-scroll"><table className="data-table"><thead><tr><th>Token</th><th>Entorno</th><th>Último uso</th><th>Creado</th><th>Estado</th><th aria-label="Acciones" /></tr></thead><tbody>
             {keys.map((key) => <tr key={key.id}>
-              <td><div className="table-primary"><span className="table-icon"><Icon name="key" /></span><span><strong>{key.name}</strong><small><code>{key.tokenPrefix}••••••••</code> · {key.scopes.length} permissões</small></span></div></td>
-              <td><span className={key.environment === "ecf" ? "env-badge production" : "env-badge"}>{key.environment === "ecf" ? "Produção" : "Teste"}</span></td>
+              <td><div className="table-primary"><span className="table-icon"><Icon name="key" /></span><span><strong>{key.name}</strong><small><code>{key.tokenPrefix}••••••••</code> · {key.scopes.length} permisos</small></span></div></td>
+              <td><span className={key.environment === "ecf" ? "env-badge production" : "env-badge"}>{key.environment === "ecf" ? "Producción" : "Pruebas"}</span></td>
               <td>{date(key.lastUsedAt)}</td><td>{date(key.createdAt)}</td>
-              <td>{key.revokedAt ? <span className="status-pill neutral">Revogado</span> : key.expiresAt && new Date(key.expiresAt) < new Date() ? <span className="status-pill warning">Expirado</span> : <span className="status-pill success">Ativo</span>}</td>
-              <td>{!key.revokedAt && <button className="text-button danger" type="button" onClick={() => revoke(key.id, key.name)}>Revogar</button>}</td>
+              <td>{key.revokedAt ? <span className="status-pill neutral">Revocado</span> : key.expiresAt && new Date(key.expiresAt) < new Date() ? <span className="status-pill warning">Vencido</span> : <span className="status-pill success">Activo</span>}</td>
+              <td>{!key.revokedAt && <button className="text-button danger" type="button" onClick={() => revoke(key.id, key.name)}>Revocar</button>}</td>
             </tr>)}
           </tbody></table></div>
         )}
@@ -122,16 +122,16 @@ export function ApiKeyManager({ keys, certificateConfigured }: { keys: ClientApi
       {creating && (
         <div className="modal-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCreating(false); }}>
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby="token-title">
-            <div className="modal-head"><div><span className="modal-icon"><Icon name="key" /></span><div><h2 id="token-title">Criar token de API</h2><p>Defina onde e como esta credencial poderá ser usada.</p></div></div><button type="button" onClick={() => setCreating(false)} aria-label="Fechar"><Icon name="x" /></button></div>
+            <div className="modal-head"><div><span className="modal-icon"><Icon name="key" /></span><div><h2 id="token-title">Crear token de API</h2><p>Define dónde y cómo podrá utilizarse esta credencial.</p></div></div><button type="button" onClick={() => setCreating(false)} aria-label="Cerrar"><Icon name="x" /></button></div>
             <form onSubmit={create}>
               <div className="modal-body">
-                <label className="field"><span>Nome do token</span><input name="name" placeholder="Ex.: Agente de faturamento" minLength={2} maxLength={100} required autoFocus /></label>
-                <label className="field"><span>Ambiente</span><select name="environment" defaultValue="testecf"><option value="testecf">Teste / homologação</option><option value="ecf">Produção DGII</option></select></label>
-                <fieldset className="scope-field"><legend>Permissões</legend>{scopeOptions.map(([value, label]) => <label key={value}><input type="checkbox" name={value} defaultChecked /><span><Icon name="check" />{label}</span></label>)}</fieldset>
-                <label className="field"><span>Validade <small>opcional</small></span><input name="expiresOn" type="date" min={new Date().toISOString().slice(0, 10)} /></label>
+                <label className="field"><span>Nombre del token</span><input name="name" placeholder="Ej.: Agente de facturación" minLength={2} maxLength={100} required autoFocus /></label>
+                <label className="field"><span>Entorno</span><select name="environment" defaultValue="testecf"><option value="testecf">Pruebas / certificación</option><option value="ecf">Producción DGII</option></select></label>
+                <fieldset className="scope-field"><legend>Permisos</legend>{scopeOptions.map(([value, label]) => <label key={value}><input type="checkbox" name={value} defaultChecked /><span><Icon name="check" />{label}</span></label>)}</fieldset>
+                <label className="field"><span>Vigencia <small>opcional</small></span><input name="expiresOn" type="date" min={new Date().toISOString().slice(0, 10)} /></label>
                 {error && <div className="form-error" role="alert">{error}</div>}
               </div>
-              <div className="modal-actions"><button className="button ghost" type="button" onClick={() => setCreating(false)}>Cancelar</button><button className="button primary" disabled={loading} type="submit">{loading ? <span className="spinner" /> : "Criar token"}</button></div>
+              <div className="modal-actions"><button className="button ghost" type="button" onClick={() => setCreating(false)}>Cancelar</button><button className="button primary" disabled={loading} type="submit">{loading ? <span className="spinner" /> : "Crear token"}</button></div>
             </form>
           </div>
         </div>

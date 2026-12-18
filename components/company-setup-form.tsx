@@ -36,7 +36,7 @@ export function CompanySetupForm() {
     });
     const result = await response.json() as { error?: string };
     if (!response.ok) {
-      setError(result.error ?? "Não foi possível cadastrar a empresa.");
+      setError(result.error ?? "No fue posible registrar la empresa.");
       setLoading(false);
       return;
     }
@@ -48,7 +48,7 @@ export function CompanySetupForm() {
     <form className="setup-form" onSubmit={submit}>
       <div className="form-grid two">
         <label className="field span-two">
-          <span>Razão social</span>
+          <span>Razón social</span>
           <input
             value={legalName}
             onChange={(event) => {
@@ -57,32 +57,32 @@ export function CompanySetupForm() {
             }}
             minLength={2}
             maxLength={150}
-            placeholder="Nome legal registrado na DGII"
+            placeholder="Nombre legal registrado en la DGII"
             required
           />
         </label>
         <label className="field">
-          <span>RNC ou cédula</span>
-          <input name="rnc" inputMode="numeric" placeholder="9 ou 11 dígitos" required />
+          <span>RNC o cédula</span>
+          <input name="rnc" inputMode="numeric" placeholder="9 u 11 dígitos" required />
         </label>
         <label className="field">
-          <span>Identificador da empresa</span>
+          <span>Identificador de la empresa</span>
           <div className="input-prefix"><span>fosterfiscal/</span><input value={slug} onChange={(event) => { setSlug(slugify(event.target.value)); setSlugTouched(true); }} minLength={3} required /></div>
         </label>
         <label className="field span-two">
-          <span>Endereço fiscal</span>
-          <input name="address" minLength={5} maxLength={200} placeholder="Endereço registrado na DGII" required />
+          <span>Dirección fiscal</span>
+          <input name="address" minLength={5} maxLength={200} placeholder="Dirección registrada en la DGII" required />
         </label>
         <label className="field span-two">
-          <span>Informação adicional <small>opcional</small></span>
+          <span>Información adicional <small>opcional</small></span>
           <textarea name="additionalInformation" maxLength={1000} rows={3} placeholder="Ex.: Contribuyente Acogido al Régimen Simplificado de Tributación" />
         </label>
       </div>
       {error && <div className="form-error" role="alert">{error}</div>}
       <div className="setup-actions">
-        <p><Icon name="shield" /> Seus dados ficam isolados em um ambiente exclusivo.</p>
+        <p><Icon name="shield" /> Tus datos permanecen aislados en un entorno exclusivo.</p>
         <button className="button primary" disabled={loading} type="submit">
-          {loading ? <span className="spinner" /> : <>Criar ambiente fiscal<Icon name="arrow" /></>}
+          {loading ? <span className="spinner" /> : <>Crear entorno fiscal<Icon name="arrow" /></>}
         </button>
       </div>
     </form>

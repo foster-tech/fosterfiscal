@@ -7,9 +7,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   return NextResponse.json({
     openapi: "3.1.0",
     info: {
-      title: "FosterFiscal Invoice API",
+      title: "API de facturación FosterFiscal",
       version: "1.0.0",
-      description: "Cria rascunhos e-CF 31 e somente transmite apos confirmacao explicita.",
+      description: "Crea borradores e-CF 31 y solo transmite después de una confirmación explícita.",
     },
     servers: [{ url: server }],
     components: {
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           required: ["document", "buyer", "items"],
           properties: {
             documentType: { type: "integer", const: 31, default: 31 },
-            issueDate: { type: "string", description: "dd-MM-AAAA; omita para usar a data atual dominicana" },
+            issueDate: { type: "string", description: "dd-MM-AAAA; omítelo para usar la fecha actual de la República Dominicana" },
             document: {
               type: "object",
               required: ["incomeType", "paymentType", "amountsIncludeTax"],
@@ -68,24 +68,24 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       "/api/invoices/drafts": {
         post: {
           operationId: "createInvoiceDraft",
-          summary: "Cria e calcula um rascunho sem reservar e-NCF nem transmitir",
+          summary: "Crea y calcula un borrador sin reservar un e-NCF ni transmitir",
           parameters: [{ name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }],
           requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/DraftInput" } } } },
-          responses: { "201": { description: "Rascunho criado; inclui token de confirmacao" } },
+          responses: { "201": { description: "Borrador creado; incluye el token de confirmación" } },
         },
       },
       "/api/invoices/{id}": {
         get: {
           operationId: "getInvoice",
-          summary: "Consulta um rascunho ou fatura",
+          summary: "Consulta un borrador o una factura",
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
-          responses: { "200": { description: "Fatura encontrada" } },
+          responses: { "200": { description: "Factura encontrada" } },
         },
       },
       "/api/invoices/{id}/transmit": {
         post: {
           operationId: "confirmAndTransmitInvoice",
-          summary: "Reserva o e-NCF, assina e transmite somente apos confirmacao do usuario",
+          summary: "Reserva el e-NCF, firma y transmite únicamente después de la confirmación del usuario",
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
           requestBody: {
             required: true,
@@ -98,15 +98,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
               },
             } } },
           },
-          responses: { "202": { description: "Recebida pela DGII ou aguardando resultado" } },
+          responses: { "202": { description: "Recibida por la DGII o en espera del resultado" } },
         },
       },
       "/api/invoices/{id}/status": {
         get: {
           operationId: "getInvoiceDgiiStatus",
-          summary: "Atualiza o estado oficial da DGII",
+          summary: "Actualiza el estado oficial de la DGII",
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
-          responses: { "200": { description: "Estado atualizado" } },
+          responses: { "200": { description: "Estado actualizado" } },
         },
       },
     },

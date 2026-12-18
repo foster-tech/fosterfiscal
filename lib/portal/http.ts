@@ -15,10 +15,10 @@ export function assertSameOrigin(request: NextRequest): void {
   const origin = request.headers.get("origin");
   const fetchSite = request.headers.get("sec-fetch-site");
   if (fetchSite === "cross-site") {
-    throw new PortalHttpError(403, "Origem da solicitação não permitida.");
+    throw new PortalHttpError(403, "El origen de la solicitud no está permitido.");
   }
   if (origin && new URL(origin).host !== request.nextUrl.host) {
-    throw new PortalHttpError(403, "Origem da solicitação não permitida.");
+    throw new PortalHttpError(403, "El origen de la solicitud no está permitido.");
   }
 }
 
@@ -27,10 +27,10 @@ export async function requirePortalApi(
   options: { manage?: boolean } = {},
 ): Promise<PortalContext> {
   const { session, portal } = await getPortalContext(request.headers);
-  if (!session) throw new PortalHttpError(401, "Faça login para continuar.");
-  if (!portal) throw new PortalHttpError(409, "Conclua o cadastro da empresa.");
+  if (!session) throw new PortalHttpError(401, "Inicia sesión para continuar.");
+  if (!portal) throw new PortalHttpError(409, "Completa el registro de la empresa.");
   if (options.manage && !canManagePortal(portal)) {
-    throw new PortalHttpError(403, "Seu perfil não pode alterar esta configuração.");
+    throw new PortalHttpError(403, "Tu perfil no puede modificar esta configuración.");
   }
   return portal;
 }
@@ -44,16 +44,16 @@ export function portalErrorResponse(error: unknown): Response {
     : "";
   if (code === "23505" || code === "23P01") {
     return Response.json(
-      { error: "Esta configuração conflita com um registro existente." },
+      { error: "Esta configuración entra en conflicto con un registro existente." },
       { status: 409 },
     );
   }
   if (code === "23503" || code === "23514") {
     return Response.json(
-      { error: "Os dados informados não são válidos para esta empresa." },
+      { error: "Los datos proporcionados no son válidos para esta empresa." },
       { status: 400 },
     );
   }
   console.error("Portal API error", error);
-  return Response.json({ error: "Não foi possível concluir a operação." }, { status: 500 });
+  return Response.json({ error: "No fue posible completar la operación." }, { status: 500 });
 }

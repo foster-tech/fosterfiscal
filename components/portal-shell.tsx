@@ -9,15 +9,15 @@ import { BrandMark } from "./brand-mark";
 import { Icon, type IconName } from "./icon";
 
 const navigation: Array<{ href: string; label: string; icon: IconName; exact?: boolean }> = [
-  { href: "/dashboard", label: "Visão geral", icon: "dashboard", exact: true },
-  { href: "/dashboard/notas", label: "Notas fiscais", icon: "document" },
+  { href: "/dashboard", label: "Resumen", icon: "dashboard", exact: true },
+  { href: "/dashboard/notas", label: "Comprobantes fiscales", icon: "document" },
 ];
 
 const settings: Array<{ href: string; label: string; icon: IconName }> = [
-  { href: "/dashboard/configuracoes", label: "Configurações", icon: "settings" },
-  { href: "/dashboard/configuracoes/api", label: "Tokens da API", icon: "key" },
-  { href: "/dashboard/configuracoes/sequencias", label: "Sequenciais", icon: "code" },
-  { href: "/dashboard/configuracoes/fatura", label: "Personalizar fatura", icon: "palette" },
+  { href: "/dashboard/configuracoes", label: "Configuración", icon: "settings" },
+  { href: "/dashboard/configuracoes/api", label: "Tokens de la API", icon: "key" },
+  { href: "/dashboard/configuracoes/sequencias", label: "Secuencias", icon: "code" },
+  { href: "/dashboard/configuracoes/fatura", label: "Personalizar factura", icon: "palette" },
 ];
 
 export function PortalShell({
@@ -59,37 +59,37 @@ export function PortalShell({
 
   return (
     <div className="portal-layout">
-      <button className="portal-mobile-menu" type="button" onClick={() => setOpen(true)} aria-label="Abrir menu">
+      <button className="portal-mobile-menu" type="button" onClick={() => setOpen(true)} aria-label="Abrir menú">
         <Icon name="menu" />
       </button>
-      {open && <button className="portal-scrim" aria-label="Fechar menu" type="button" onClick={() => setOpen(false)} />}
+      {open && <button className="portal-scrim" aria-label="Cerrar menú" type="button" onClick={() => setOpen(false)} />}
       <aside className={open ? "portal-sidebar open" : "portal-sidebar"}>
         <div className="portal-brand-row">
           <BrandMark href="/dashboard" />
-          <button type="button" onClick={() => setOpen(false)} className="portal-menu-close" aria-label="Fechar menu"><Icon name="x" /></button>
+          <button type="button" onClick={() => setOpen(false)} className="portal-menu-close" aria-label="Cerrar menú"><Icon name="x" /></button>
         </div>
         <div className="tenant-switcher">
           <span className="tenant-avatar">{tenant.legalName.slice(0, 2).toUpperCase()}</span>
           <span><strong>{tenant.legalName}</strong><small>RNC {tenant.rnc}</small></span>
           <Icon name="chevron" />
         </div>
-        <nav className="portal-nav" aria-label="Navegação principal">
-          <p>Operação</p>
+        <nav className="portal-nav" aria-label="Navegación principal">
+          <p>Operación</p>
           {links(navigation)}
-          <p>Administração</p>
+          <p>Administración</p>
           {links(settings)}
         </nav>
         <div className="portal-sidebar-foot">
           <div className="support-card">
             <span><Icon name="spark" /></span>
-            <strong>Precisa de ajuda?</strong>
-            <small>Fale com a equipe FosterFiscal.</small>
-            <a href="mailto:suporte@fosterfiscal.com">Contatar suporte</a>
+            <strong>¿Necesitas ayuda?</strong>
+            <small>Comunícate con el equipo de FosterFiscal.</small>
+            <a href="mailto:suporte@fosterfiscal.com">Contactar soporte</a>
           </div>
           <div className="portal-user">
             <span className="user-avatar">{user.name.slice(0, 1).toUpperCase()}</span>
             <span><strong>{user.name}</strong><small>{user.email}</small></span>
-            <button type="button" disabled={signingOut} onClick={signOut} aria-label="Sair"><Icon name="logout" /></button>
+            <button type="button" disabled={signingOut} onClick={signOut} aria-label="Cerrar sesión"><Icon name="logout" /></button>
           </div>
         </div>
       </aside>

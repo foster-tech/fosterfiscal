@@ -16,7 +16,7 @@ export async function DELETE(
     const revoked = await revokePortalApiKey(portal.tenant.id, id);
     return revoked
       ? Response.json({ revoked: true })
-      : Response.json({ error: "Chave não encontrada ou já revogada." }, { status: 404 });
+      : Response.json({ error: "Token no encontrado o ya revocado." }, { status: 404 });
   } catch (error: unknown) {
     return portalErrorResponse(error);
   }

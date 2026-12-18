@@ -16,7 +16,7 @@ export async function DELETE(
     const deactivated = await deactivatePortalSequence(portal.tenant.id, id);
     return deactivated
       ? Response.json({ deactivated: true })
-      : Response.json({ error: "Faixa não encontrada ou já inativa." }, { status: 404 });
+      : Response.json({ error: "Rango no encontrado o ya inactivo." }, { status: 404 });
   } catch (error: unknown) {
     return portalErrorResponse(error);
   }

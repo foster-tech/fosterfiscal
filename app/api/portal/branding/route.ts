@@ -25,7 +25,7 @@ export async function PUT(request: NextRequest) {
     const portal = await requirePortalApi(request, { manage: true });
     const parsed = brandingSchema.safeParse(await request.json());
     if (!parsed.success) {
-      return Response.json({ error: "Revise os campos de personalização da fatura." }, { status: 400 });
+      return Response.json({ error: "Revisa los campos de personalización de la factura." }, { status: 400 });
     }
     await saveInvoiceBranding(portal.tenant.id, portal.user.id, parsed.data);
     return Response.json({ saved: true });

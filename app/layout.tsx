@@ -3,10 +3,10 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "FosterFiscal — Faturação eletrônica sem complicação",
+    default: "FosterFiscal — Facturación electrónica sin complicaciones",
     template: "%s · FosterFiscal",
   },
-  description: "Emita, acompanhe e integre faturas eletrônicas com a DGII em um ambiente seguro e multiempresa.",
+  description: "Emite, consulta y conecta facturas electrónicas con la DGII en un entorno seguro y multiempresa.",
 };
 
 export default function RootLayout({
@@ -15,7 +15,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
+    <html lang="es-DO">
       <body>{children}</body>
     </html>
   );

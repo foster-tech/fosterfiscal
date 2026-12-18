@@ -20,11 +20,11 @@ export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);
     const { session, portal } = await getPortalContext(request.headers);
-    if (!session) throw new PortalHttpError(401, "Faça login para continuar.");
+    if (!session) throw new PortalHttpError(401, "Inicia sesión para continuar.");
     if (portal) return Response.json({ tenantId: portal.tenant.id, existing: true });
     const parsed = setupSchema.safeParse(await request.json());
     if (!parsed.success) {
-      return Response.json({ error: "Revise os dados fiscais da empresa.", issues: parsed.error.issues }, { status: 400 });
+      return Response.json({ error: "Revisa los datos fiscales de la empresa.", issues: parsed.error.issues }, { status: 400 });
     }
     const tenantId = await createPortalTenant({ userId: session.user.id, ...parsed.data });
     return Response.json({ tenantId, existing: false }, { status: 201 });

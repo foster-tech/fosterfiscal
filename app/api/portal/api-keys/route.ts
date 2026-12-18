@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     const portal = await requirePortalApi(request, { manage: true });
     const parsed = createSchema.safeParse(await request.json());
     if (!parsed.success) {
-      return Response.json({ error: "Revise o nome, ambiente e permissões da chave." }, { status: 400 });
+      return Response.json({ error: "Revisa el nombre, el entorno y los permisos del token." }, { status: 400 });
     }
     const result = await createPortalApiKey({
       tenantId: portal.tenant.id,

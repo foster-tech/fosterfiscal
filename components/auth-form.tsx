@@ -23,16 +23,16 @@ export function AuthForm({ mode, nextPath = "/dashboard" }: { mode: "login" | "r
       if (mode === "register") {
         const name = String(form.get("name") ?? "").trim();
         const result = await authClient.signUp.email({ name, email, password });
-        if (result.error) throw new Error(result.error.message ?? "Não foi possível criar sua conta.");
+        if (result.error) throw new Error("No fue posible crear tu cuenta. Verifica los datos o utiliza otro correo electrónico.");
         router.push("/registro/empresa");
       } else {
         const result = await authClient.signIn.email({ email, password });
-        if (result.error) throw new Error("E-mail ou senha incorretos.");
+        if (result.error) throw new Error("Correo electrónico o contraseña incorrectos.");
         router.push(nextPath);
       }
       router.refresh();
     } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível continuar.");
+      setError(caught instanceof Error ? caught.message : "No fue posible continuar.");
       setLoading(false);
     }
   }
@@ -41,35 +41,35 @@ export function AuthForm({ mode, nextPath = "/dashboard" }: { mode: "login" | "r
     <form className="auth-form" onSubmit={submit}>
       {mode === "register" && (
         <label className="field">
-          <span>Seu nome</span>
-          <input name="name" autoComplete="name" minLength={2} maxLength={100} placeholder="Nome e sobrenome" required />
+          <span>Tu nombre</span>
+          <input name="name" autoComplete="name" minLength={2} maxLength={100} placeholder="Nombre y apellido" required />
         </label>
       )}
       <label className="field">
-        <span>E-mail profissional</span>
-        <input name="email" type="email" autoComplete="email" placeholder="voce@empresa.com" required />
+        <span>Correo electrónico corporativo</span>
+        <input name="email" type="email" autoComplete="email" placeholder="tu@empresa.com" required />
       </label>
       <label className="field">
-        <span>Senha</span>
+        <span>Contraseña</span>
         <input
           name="password"
           type="password"
           autoComplete={mode === "register" ? "new-password" : "current-password"}
           minLength={10}
           maxLength={128}
-          placeholder="Mínimo de 10 caracteres"
+          placeholder="Mínimo 10 caracteres"
           required
         />
       </label>
-      {mode === "register" && <p className="field-hint">Use 10 ou mais caracteres. Recomendamos letras, números e símbolos.</p>}
+      {mode === "register" && <p className="field-hint">Usa 10 caracteres o más. Recomendamos letras, números y símbolos.</p>}
       {error && <div className="form-error" role="alert">{error}</div>}
       <button className="button primary wide" disabled={loading} type="submit">
-        {loading ? <span className="spinner" /> : <>{mode === "login" ? "Entrar no portal" : "Criar minha conta"}<Icon name="arrow" /></>}
+        {loading ? <span className="spinner" /> : <>{mode === "login" ? "Ingresar al portal" : "Crear mi cuenta"}<Icon name="arrow" /></>}
       </button>
       <p className="auth-switch">
-        {mode === "login" ? "Ainda não tem uma conta?" : "Já tem uma conta?"}{" "}
+        {mode === "login" ? "¿Aún no tienes una cuenta?" : "¿Ya tienes una cuenta?"}{" "}
         <Link href={mode === "login" ? "/registro" : "/login"}>
-          {mode === "login" ? "Cadastre-se" : "Entrar"}
+          {mode === "login" ? "Regístrate" : "Iniciar sesión"}
         </Link>
       </p>
     </form>

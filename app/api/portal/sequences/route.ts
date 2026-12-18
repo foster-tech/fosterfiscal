@@ -18,10 +18,10 @@ const sequenceSchema = z.object({
   expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 }).strict().superRefine((value, context) => {
   if (value.nextNumber < value.startNumber || value.nextNumber > value.endNumber + 1 || value.endNumber < value.startNumber) {
-    context.addIssue({ code: "custom", path: ["endNumber"], message: "Faixa numérica inválida." });
+    context.addIssue({ code: "custom", path: ["endNumber"], message: "El rango numérico no es válido." });
   }
   if (value.documentType === 31 && !value.expiresOn) {
-    context.addIssue({ code: "custom", path: ["expiresOn"], message: "A faixa E31 exige vencimento." });
+    context.addIssue({ code: "custom", path: ["expiresOn"], message: "El rango E31 requiere una fecha de vencimiento." });
   }
 });
 
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     const portal = await requirePortalApi(request, { manage: true });
     const parsed = sequenceSchema.safeParse(await request.json());
     if (!parsed.success) {
-      return Response.json({ error: parsed.error.issues[0]?.message ?? "Revise os dados da faixa." }, { status: 400 });
+      return Response.json({ error: parsed.error.issues[0]?.message ?? "Revisa los datos del rango." }, { status: 400 });
     }
     await createPortalSequence({
       tenantId: portal.tenant.id,

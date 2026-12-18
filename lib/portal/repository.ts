@@ -120,7 +120,7 @@ function invoiceFromRow(row: InvoiceRow): PortalInvoice {
     environment: row.environment,
     encf: row.encf,
     status: row.status,
-    buyerName: row.buyer_name ?? "Cliente não informado",
+    buyerName: row.buyer_name ?? "Cliente no informado",
     buyerRnc: row.buyer_rnc ?? "—",
     total: row.total ?? "0.00",
     issueDate: row.issue_date ?? row.created_at.toISOString().slice(0, 10),
@@ -168,7 +168,7 @@ export async function createPortalTenant(input: {
       `;
       if (collisions[0]) {
         throw new PortalConflictError(
-          "Este RNC ou identificador já está cadastrado. Fale com o administrador para receber acesso.",
+          "Este RNC o identificador ya está registrado. Comunícate con el administrador para obtener acceso.",
         );
       }
 
@@ -198,7 +198,7 @@ export async function createPortalTenant(input: {
   } catch (error: unknown) {
     if (error instanceof PortalConflictError) throw error;
     if (databaseConflict(error)) {
-      throw new PortalConflictError("O RNC, identificador ou usuário já possui cadastro.");
+      throw new PortalConflictError("El RNC, el identificador o el usuario ya están registrados.");
     }
     throw error;
   }
