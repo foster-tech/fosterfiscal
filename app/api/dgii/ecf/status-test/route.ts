@@ -6,6 +6,7 @@ import {
   refreshTestEcfStatus,
   SubmissionServiceError,
 } from "@/lib/dgii/ecf/submission-service";
+import { LEGACY_FOSTERTECH_TENANT_ID } from "@/lib/tenants/constants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       p12Base64,
       certificatePassword,
       storageEncryptionKeyBase64: process.env.DGII_STORAGE_ENCRYPTION_KEY_BASE64 ?? "",
-    }, { repository: new PostgresSubmissionRepository() });
+    }, { repository: new PostgresSubmissionRepository(LEGACY_FOSTERTECH_TENANT_ID) });
     return noStoreJson({
       success: true,
       timestamp: new Date().toISOString(),

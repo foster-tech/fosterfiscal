@@ -13,12 +13,19 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
-  const access = authorizeFiscalApi(request);
+  const access = await authorizeFiscalApi(request, "invoices:read");
   if (!access.authorized) return access.response;
   const { id } = await context.params;
   if (!UUID.test(id)) return noStoreJson({ success: false, error: "id invalido" }, 400);
   try {
-    return noStoreJson({ success: true, invoice: await getInvoiceDraft(id, new PostgresInvoiceRepository()) }, 200);
+    return noStoreJson({
+      success: true,
+      invoice: await getInvoiceDraft(
+        id,
+        access.context.config,
+        new PostgresInvoiceRepository(access.context.tenantId),
+      ),
+    }, 200);
   } catch (error: unknown) {
     if (error instanceof InvoiceServiceError) {
       return noStoreJson({ success: false, error: error.message, code: error.code }, error.httpStatus);

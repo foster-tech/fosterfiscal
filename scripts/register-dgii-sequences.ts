@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import postgres from "postgres";
 
+import { LEGACY_FOSTERTECH_TENANT_ID } from "../lib/tenants/constants";
+
 const ISSUER_RNC = "132071506";
 
 const authorizedRanges = [
@@ -87,7 +89,8 @@ async function main(): Promise<void> {
         for (const range of authorizedRanges) {
           const existing = await transaction<StoredRange[]>`
             SELECT * FROM dgii_ecf_sequences
-            WHERE environment = ${range.environment}
+            WHERE tenant_id = ${LEGACY_FOSTERTECH_TENANT_ID}
+              AND environment = ${range.environment}
               AND issuer_rnc = ${range.issuerRnc}
               AND authorization_number = ${range.authorizationNumber}
             FOR UPDATE
@@ -96,7 +99,8 @@ async function main(): Promise<void> {
 
           const overlaps = await transaction<StoredRange[]>`
             SELECT * FROM dgii_ecf_sequences
-            WHERE environment = ${range.environment}
+            WHERE tenant_id = ${LEGACY_FOSTERTECH_TENANT_ID}
+              AND environment = ${range.environment}
               AND issuer_rnc = ${range.issuerRnc}
               AND prefix = ${range.prefix}
               AND active = true
@@ -114,11 +118,12 @@ async function main(): Promise<void> {
 
           await transaction`
             INSERT INTO dgii_ecf_sequences (
-              id, environment, issuer_rnc, document_type, prefix,
+              id, tenant_id, environment, issuer_rnc, document_type, prefix,
               request_number, authorization_number, approved_on,
               start_number, next_number, end_number, expires_on, active
             ) VALUES (
-              ${randomUUID()}, ${range.environment}, ${range.issuerRnc},
+              ${randomUUID()}, ${LEGACY_FOSTERTECH_TENANT_ID},
+              ${range.environment}, ${range.issuerRnc},
               ${range.documentType}, ${range.prefix}, ${range.requestNumber},
               ${range.authorizationNumber}, ${range.approvedOn},
               ${range.startNumber}, ${range.nextNumber}, ${range.endNumber},
@@ -131,7 +136,8 @@ async function main(): Promise<void> {
 
     const stored = await sql<StoredRange[]>`
       SELECT * FROM dgii_ecf_sequences
-      WHERE environment = 'ecf' AND issuer_rnc = ${ISSUER_RNC}
+      WHERE tenant_id = ${LEGACY_FOSTERTECH_TENANT_ID}
+        AND environment = 'ecf' AND issuer_rnc = ${ISSUER_RNC}
       ORDER BY document_type, start_number
     `;
     console.log(JSON.stringify({ mode: apply ? "applied" : "check", ranges: stored.map(publicRange) }, null, 2));

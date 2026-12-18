@@ -4,7 +4,6 @@ import { authorizeFiscalApi, noStoreJson } from "@/lib/dgii/access";
 import { PostgresInvoiceRepository } from "@/lib/invoices/repository";
 import {
   createInvoiceDraft,
-  invoiceRuntimeConfig,
   InvoiceServiceError,
 } from "@/lib/invoices/service";
 
@@ -16,7 +15,7 @@ export const revalidate = 0;
 const MAX_REQUEST_BYTES = 256 * 1024;
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  const access = authorizeFiscalApi(request);
+  const access = await authorizeFiscalApi(request, "invoices:create");
   if (!access.authorized) return access.response;
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     return noStoreJson({ success: false, error: "Use Content-Type application/json" }, 415);
@@ -37,8 +36,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const invoice = await createInvoiceDraft(
       raw,
       request.headers.get("idempotency-key"),
-      invoiceRuntimeConfig(),
-      new PostgresInvoiceRepository(),
+      access.context.config,
+      new PostgresInvoiceRepository(access.context.tenantId),
     );
     return noStoreJson({
       success: true,

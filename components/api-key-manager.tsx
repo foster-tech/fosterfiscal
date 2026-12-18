@@ -1,0 +1,141 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Icon } from "./icon";
+
+type ClientApiKey = {
+  id: string;
+  name: string;
+  environment: "testecf" | "ecf";
+  tokenPrefix: string;
+  scopes: string[];
+  expiresAt: string | null;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+};
+
+const scopeOptions = [
+  ["invoices:create", "Criar rascunhos"],
+  ["invoices:read", "Consultar faturas"],
+  ["invoices:transmit", "Transmitir à DGII"],
+  ["invoices:status", "Consultar status"],
+  ["invoices:xml", "Baixar XML"],
+] as const;
+
+function date(value: string | null): string {
+  if (!value) return "Nunca";
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
+
+export function ApiKeyManager({ keys, certificateConfigured }: { keys: ClientApiKey[]; certificateConfigured: boolean }) {
+  const router = useRouter();
+  const [creating, setCreating] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [token, setToken] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  async function create(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const scopes = scopeOptions.map(([value]) => value).filter((scope) => form.get(scope) === "on");
+    const expiresOn = String(form.get("expiresOn") ?? "");
+    const response = await fetch("/api/portal/api-keys", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: String(form.get("name") ?? ""),
+        environment: String(form.get("environment") ?? "testecf"),
+        scopes,
+        expiresAt: expiresOn ? new Date(`${expiresOn}T23:59:59-04:00`).toISOString() : null,
+      }),
+    });
+    const result = await response.json() as { error?: string; token?: string };
+    if (!response.ok || !result.token) {
+      setError(result.error ?? "Não foi possível criar a chave.");
+      setLoading(false);
+      return;
+    }
+    setToken(result.token);
+    setCreating(false);
+    setLoading(false);
+    router.refresh();
+  }
+
+  async function copyToken() {
+    await navigator.clipboard.writeText(token);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  }
+
+  async function revoke(id: string, name: string) {
+    if (!window.confirm(`Revogar a chave “${name}”? Sistemas que a utilizam perderão o acesso imediatamente.`)) return;
+    const response = await fetch(`/api/portal/api-keys/${id}`, { method: "DELETE" });
+    if (!response.ok) {
+      const result = await response.json() as { error?: string };
+      setError(result.error ?? "Não foi possível revogar a chave.");
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <>
+      {!certificateConfigured && (
+        <div className="inline-alert warning">
+          <Icon name="shield" />
+          <div><strong>Certificado fiscal pendente</strong><p>Você já pode criar tokens, mas a transmissão ficará bloqueada até o certificado digital ser configurado pela FosterFiscal.</p></div>
+        </div>
+      )}
+      {token && (
+        <div className="secret-reveal" role="status">
+          <div><span><Icon name="key" /></span><div><strong>Copie seu token agora</strong><p>Por segurança, ele não poderá ser exibido novamente.</p></div></div>
+          <div className="secret-value"><code>{token}</code><button type="button" onClick={copyToken}>{copied ? "Copiado" : "Copiar"}</button></div>
+          <button className="secret-close" onClick={() => setToken("")} type="button" aria-label="Ocultar token"><Icon name="x" /></button>
+        </div>
+      )}
+      <div className="panel-toolbar">
+        <div><h2>Tokens de acesso</h2><p>Autentique agentes de IA, integrações e sistemas internos.</p></div>
+        <button className="button primary" type="button" onClick={() => setCreating(true)}><Icon name="plus" />Novo token</button>
+      </div>
+      {error && <div className="form-error" role="alert">{error}</div>}
+      <div className="data-card">
+        {keys.length === 0 ? (
+          <div className="empty-state"><span><Icon name="key" /></span><h3>Nenhum token criado</h3><p>Crie a primeira credencial para conectar um agente ou sistema à API.</p><button className="button secondary" onClick={() => setCreating(true)} type="button">Criar token</button></div>
+        ) : (
+          <div className="table-scroll"><table className="data-table"><thead><tr><th>Token</th><th>Ambiente</th><th>Último uso</th><th>Criado em</th><th>Status</th><th aria-label="Ações" /></tr></thead><tbody>
+            {keys.map((key) => <tr key={key.id}>
+              <td><div className="table-primary"><span className="table-icon"><Icon name="key" /></span><span><strong>{key.name}</strong><small><code>{key.tokenPrefix}••••••••</code> · {key.scopes.length} permissões</small></span></div></td>
+              <td><span className={key.environment === "ecf" ? "env-badge production" : "env-badge"}>{key.environment === "ecf" ? "Produção" : "Teste"}</span></td>
+              <td>{date(key.lastUsedAt)}</td><td>{date(key.createdAt)}</td>
+              <td>{key.revokedAt ? <span className="status-pill neutral">Revogado</span> : key.expiresAt && new Date(key.expiresAt) < new Date() ? <span className="status-pill warning">Expirado</span> : <span className="status-pill success">Ativo</span>}</td>
+              <td>{!key.revokedAt && <button className="text-button danger" type="button" onClick={() => revoke(key.id, key.name)}>Revogar</button>}</td>
+            </tr>)}
+          </tbody></table></div>
+        )}
+      </div>
+      {creating && (
+        <div className="modal-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCreating(false); }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="token-title">
+            <div className="modal-head"><div><span className="modal-icon"><Icon name="key" /></span><div><h2 id="token-title">Criar token de API</h2><p>Defina onde e como esta credencial poderá ser usada.</p></div></div><button type="button" onClick={() => setCreating(false)} aria-label="Fechar"><Icon name="x" /></button></div>
+            <form onSubmit={create}>
+              <div className="modal-body">
+                <label className="field"><span>Nome do token</span><input name="name" placeholder="Ex.: Agente de faturamento" minLength={2} maxLength={100} required autoFocus /></label>
+                <label className="field"><span>Ambiente</span><select name="environment" defaultValue="testecf"><option value="testecf">Teste / homologação</option><option value="ecf">Produção DGII</option></select></label>
+                <fieldset className="scope-field"><legend>Permissões</legend>{scopeOptions.map(([value, label]) => <label key={value}><input type="checkbox" name={value} defaultChecked /><span><Icon name="check" />{label}</span></label>)}</fieldset>
+                <label className="field"><span>Validade <small>opcional</small></span><input name="expiresOn" type="date" min={new Date().toISOString().slice(0, 10)} /></label>
+                {error && <div className="form-error" role="alert">{error}</div>}
+              </div>
+              <div className="modal-actions"><button className="button ghost" type="button" onClick={() => setCreating(false)}>Cancelar</button><button className="button primary" disabled={loading} type="submit">{loading ? <span className="spinner" /> : "Criar token"}</button></div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

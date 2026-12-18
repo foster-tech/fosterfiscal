@@ -18,6 +18,7 @@ import {
 const NOW = new Date("2026-12-04T16:00:00.000Z");
 
 const config: InvoiceRuntimeConfig = {
+  tenantId: "00000000-0000-4000-8000-000000000001",
   environment: "testecf",
   issuer: {
     rnc: "132071506",

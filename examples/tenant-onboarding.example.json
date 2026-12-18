@@ -1,0 +1,39 @@
+{
+  "slug": "cliente-exemplo",
+  "issuer": {
+    "rnc": "REPLACE_WITH_9_OR_11_DIGIT_RNC",
+    "legalName": "RAZAO SOCIAL REGISTRADA",
+    "address": "ENDERECO FISCAL",
+    "additionalInformation": "Informacao fiscal adicional opcional"
+  },
+  "environment": "ecf",
+  "submissionEnabled": true,
+  "productionConfirmation": "HABILITAR PRODUCAO DGII",
+  "certificate": {
+    "p12Base64": "REPLACE_WITH_P12_BASE64",
+    "password": "REPLACE_WITH_P12_PASSWORD"
+  },
+  "ranges": [
+    {
+      "documentType": 31,
+      "prefix": "E31",
+      "requestNumber": "REPLACE_WITH_REQUEST_NUMBER",
+      "authorizationNumber": "REPLACE_WITH_AUTHORIZATION_NUMBER",
+      "approvedOn": "2026-12-17",
+      "startNumber": 1,
+      "nextNumber": 1,
+      "endNumber": 5,
+      "expiresOn": "2027-12-31"
+    }
+  ],
+  "apiKey": {
+    "name": "Agente ChatGPT principal",
+    "scopes": [
+      "invoices:create",
+      "invoices:read",
+      "invoices:transmit",
+      "invoices:status",
+      "invoices:xml"
+    ]
+  }
+}

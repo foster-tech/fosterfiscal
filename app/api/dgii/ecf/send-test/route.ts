@@ -8,6 +8,7 @@ import {
   SubmissionServiceError,
 } from "@/lib/dgii/ecf/submission-service";
 import { StorageEncryptionConfigurationError } from "@/lib/dgii/ecf/storage-crypto";
+import { LEGACY_FOSTERTECH_TENANT_ID } from "@/lib/tenants/constants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       raw,
       request.headers.get("idempotency-key"),
       config,
-      { repository: new PostgresSubmissionRepository() },
+      { repository: new PostgresSubmissionRepository(LEGACY_FOSTERTECH_TENANT_ID) },
     );
     return noStoreJson({
       success: ![

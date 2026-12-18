@@ -51,6 +51,7 @@ function syntheticInput(): Ecf31Input {
       rnc: "000000000",
       legalName: "EMISOR SINTETICO PARA PRUEBAS",
       address: "DIRECCION SINTETICA PARA PRUEBAS",
+      additionalInformation: "Contribuyente Acogido al Regimen Simplificado de Tributacion",
       issueDate: "15-10-2026",
     },
     buyer: {
@@ -116,6 +117,10 @@ test("gera E31 sintetica, valida no XSD oficial, assina e verifica", async () =>
   const signed = signXmlDocument(unsigned, material, "ECF");
   const xsd = await validateEcf31Xsd(signed);
 
+  assert.match(
+    unsigned,
+    /<InformacionAdicionalEmisor>Contribuyente Acogido al Regimen Simplificado de Tributacion<\/InformacionAdicionalEmisor><FechaEmision>/,
+  );
   assert.equal(xsd.valid, true, JSON.stringify(xsd.errors));
   assert.doesNotThrow(() => verifyXmlSignature(signed, material, "ECF"));
 });

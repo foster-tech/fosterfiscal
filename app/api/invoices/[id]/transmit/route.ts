@@ -6,7 +6,6 @@ import { SubmissionServiceError } from "@/lib/dgii/ecf/submission-service";
 import { StorageEncryptionConfigurationError } from "@/lib/dgii/ecf/storage-crypto";
 import { PostgresInvoiceRepository } from "@/lib/invoices/repository";
 import {
-  invoiceRuntimeConfig,
   InvoiceServiceError,
   transmitInvoiceDraft,
 } from "@/lib/invoices/service";
@@ -21,7 +20,7 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
-  const access = authorizeFiscalApi(request);
+  const access = await authorizeFiscalApi(request, "invoices:transmit");
   if (!access.authorized) return access.response;
   const { id } = await context.params;
   if (!UUID.test(id)) return noStoreJson({ success: false, error: "id invalido" }, 400);
@@ -37,8 +36,8 @@ export async function POST(
     const invoice = await transmitInvoiceDraft(
       id,
       body,
-      invoiceRuntimeConfig(),
-      new PostgresInvoiceRepository(),
+      access.context.config,
+      new PostgresInvoiceRepository(access.context.tenantId),
     );
     const pending = ["received", "processing", "indeterminate"].includes(invoice.status);
     return noStoreJson({

@@ -4,7 +4,6 @@ import { authorizeFiscalApi, noStoreJson } from "@/lib/dgii/access";
 import { SubmissionServiceError } from "@/lib/dgii/ecf/submission-service";
 import { PostgresInvoiceRepository } from "@/lib/invoices/repository";
 import {
-  invoiceRuntimeConfig,
   InvoiceServiceError,
   refreshInvoiceStatus,
 } from "@/lib/invoices/service";
@@ -19,15 +18,15 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
-  const access = authorizeFiscalApi(request);
+  const access = await authorizeFiscalApi(request, "invoices:status");
   if (!access.authorized) return access.response;
   const { id } = await context.params;
   if (!UUID.test(id)) return noStoreJson({ success: false, error: "id invalido" }, 400);
   try {
     const invoice = await refreshInvoiceStatus(
       id,
-      invoiceRuntimeConfig(),
-      new PostgresInvoiceRepository(),
+      access.context.config,
+      new PostgresInvoiceRepository(access.context.tenantId),
     );
     return noStoreJson({
       success: true,

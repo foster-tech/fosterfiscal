@@ -10,10 +10,12 @@ import { PostgresSubmissionRepository } from "@/lib/dgii/ecf/repository";
 import {
   hashStructuredInput,
   refreshEcfStatus,
+  retryEcfSubmission,
   sendEcf,
   SubmissionServiceConfig,
 } from "@/lib/dgii/ecf/submission-service";
 import type { JsonObject, SubmissionEnvironment } from "@/lib/dgii/ecf/submission-types";
+import { LEGACY_FOSTERTECH_TENANT_ID } from "@/lib/tenants/constants";
 import type {
   InvoiceDraftPayload,
   InvoiceDraftRecord,
@@ -46,8 +48,14 @@ export class InvoiceServiceError extends Error {
 }
 
 export type InvoiceRuntimeConfig = {
+  tenantId: string;
   environment: SubmissionEnvironment;
-  issuer: { rnc: string; legalName: string; address: string };
+  issuer: {
+    rnc: string;
+    legalName: string;
+    address: string;
+    additionalInformation?: string;
+  };
   confirmationSecret: string;
   confirmationTtlMinutes: number;
   submission: SubmissionServiceConfig;
@@ -68,11 +76,14 @@ export function invoiceRuntimeConfig(): InvoiceRuntimeConfig {
     throw new InvoiceServiceError("configuration", "FISCAL_CONFIRMATION_SECRET deve ter ao menos 32 caracteres", 503);
   }
   return {
+    tenantId: LEGACY_FOSTERTECH_TENANT_ID,
     environment: rawEnvironment,
     issuer: {
       rnc: required(process.env.FISCAL_ISSUER_RNC, "FISCAL_ISSUER_RNC"),
       legalName: required(process.env.FISCAL_ISSUER_LEGAL_NAME, "FISCAL_ISSUER_LEGAL_NAME"),
       address: required(process.env.FISCAL_ISSUER_ADDRESS, "FISCAL_ISSUER_ADDRESS"),
+      additionalInformation:
+        process.env.FISCAL_ISSUER_ADDITIONAL_INFORMATION?.trim() || undefined,
     },
     confirmationSecret: secret,
     confirmationTtlMinutes: 30,
@@ -216,6 +227,7 @@ export async function createInvoiceDraft(
   const parsed = parseInvoiceDraft(raw, config, now);
   const result = await repository.create({
     id: randomUUID(),
+    tenantId: config.tenantId,
     environment: config.environment,
     issuerRnc: config.issuer.rnc,
     documentType: 31,
@@ -280,7 +292,11 @@ export async function transmitInvoiceDraft(
 ) {
   let draft = await repository.findById(id);
   if (!draft) throw new InvoiceServiceError("not_found", "Rascunho nao encontrado", 404);
-  if (draft.environment !== config.environment || draft.issuerRnc !== config.issuer.rnc) {
+  if (
+    draft.tenantId !== config.tenantId
+    || draft.environment !== config.environment
+    || draft.issuerRnc !== config.issuer.rnc
+  ) {
     throw new InvoiceServiceError("not_found", "Rascunho nao encontrado", 404);
   }
   if (draft.submissionId) return publicDraft(draft);
@@ -331,7 +347,7 @@ export async function transmitInvoiceDraft(
 
   try {
     const result = await sendEcf(raw, `invoice-${draft.id}`, config.submission, {
-      repository: new PostgresSubmissionRepository(),
+      repository: new PostgresSubmissionRepository(config.tenantId),
     });
     const updated = await repository.updateAfterSubmission(
       draft.id,
@@ -349,9 +365,20 @@ export async function transmitInvoiceDraft(
   }
 }
 
-export async function getInvoiceDraft(id: string, repository: InvoiceRepository) {
+export async function getInvoiceDraft(
+  id: string,
+  config: InvoiceRuntimeConfig,
+  repository: InvoiceRepository,
+) {
   const draft = await repository.findById(id);
-  if (!draft) throw new InvoiceServiceError("not_found", "Rascunho nao encontrado", 404);
+  if (
+    !draft
+    || draft.tenantId !== config.tenantId
+    || draft.environment !== config.environment
+    || draft.issuerRnc !== config.issuer.rnc
+  ) {
+    throw new InvoiceServiceError("not_found", "Rascunho nao encontrado", 404);
+  }
   return publicDraft(draft);
 }
 
@@ -361,10 +388,46 @@ export async function refreshInvoiceStatus(
   repository: InvoiceRepository,
 ) {
   const draft = await repository.findById(id);
-  if (!draft) throw new InvoiceServiceError("not_found", "Rascunho nao encontrado", 404);
+  if (
+    !draft
+    || draft.tenantId !== config.tenantId
+    || draft.environment !== config.environment
+    || draft.issuerRnc !== config.issuer.rnc
+  ) {
+    throw new InvoiceServiceError("not_found", "Rascunho nao encontrado", 404);
+  }
   if (!draft.submissionId) return publicDraft(draft);
   const result = await refreshEcfStatus(draft.submissionId, config.submission, {
-    repository: new PostgresSubmissionRepository(),
+    repository: new PostgresSubmissionRepository(config.tenantId),
+  });
+  const updated = await repository.updateAfterSubmission(
+    draft.id,
+    draft.submissionId,
+    submissionStatus(result.status),
+    result.diagnostic as JsonObject | null,
+  );
+  return { ...publicDraft(updated), submission: result };
+}
+
+export async function retryInvoiceSubmission(
+  id: string,
+  config: InvoiceRuntimeConfig,
+  repository: InvoiceRepository,
+) {
+  const draft = await repository.findById(id);
+  if (
+    !draft
+    || draft.tenantId !== config.tenantId
+    || draft.environment !== config.environment
+    || draft.issuerRnc !== config.issuer.rnc
+  ) {
+    throw new InvoiceServiceError("not_found", "Rascunho nao encontrado", 404);
+  }
+  if (!draft.submissionId) {
+    throw new InvoiceServiceError("not_issuable", "A fatura ainda nao possui submissao", 409);
+  }
+  const result = await retryEcfSubmission(draft.submissionId, config.submission, {
+    repository: new PostgresSubmissionRepository(config.tenantId),
   });
   const updated = await repository.updateAfterSubmission(
     draft.id,

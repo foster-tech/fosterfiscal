@@ -16,7 +16,10 @@ ALTER TABLE dgii_ecf_sequences
   DROP CONSTRAINT IF EXISTS dgii_ecf_sequences_document_type_check,
   DROP CONSTRAINT IF EXISTS dgii_ecf_sequences_prefix_check,
   DROP CONSTRAINT IF EXISTS dgii_ecf_sequences_end_number_check,
-  DROP CONSTRAINT IF EXISTS dgii_ecf_sequences_scope_unique;
+  DROP CONSTRAINT IF EXISTS dgii_ecf_sequences_scope_unique,
+  DROP CONSTRAINT IF EXISTS dgii_ecf_sequences_type_prefix_check,
+  DROP CONSTRAINT IF EXISTS dgii_ecf_sequences_bounds_check,
+  DROP CONSTRAINT IF EXISTS dgii_ecf_sequences_environment_range_unique;
 
 ALTER TABLE dgii_ecf_sequences
   ADD CONSTRAINT dgii_ecf_sequences_type_prefix_check CHECK (

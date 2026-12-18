@@ -1,5 +1,4 @@
-import postgres from "postgres";
-
+import { database } from "@/lib/database";
 import {
   ClaimResult,
   SubmissionInsert,
@@ -14,6 +13,7 @@ import {
 
 type DbRow = {
   id: string;
+  tenant_id: string;
   environment: string;
   issuer_rnc: string;
   encf: string;
@@ -36,20 +36,6 @@ type DbRow = {
   created_at: Date;
   updated_at: Date;
 };
-
-let client: ReturnType<typeof postgres> | undefined;
-
-function database(): ReturnType<typeof postgres> {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL nao configurada");
-  client ??= postgres(connectionString, {
-    max: 1,
-    prepare: false,
-    connect_timeout: 10,
-    idle_timeout: 20,
-  });
-  return client;
-}
 
 function record(row: DbRow): SubmissionRecord {
   if (row.environment !== "testecf" && row.environment !== "ecf") {
@@ -84,14 +70,18 @@ function record(row: DbRow): SubmissionRecord {
 }
 
 export class PostgresSubmissionRepository implements SubmissionRepository {
+  constructor(private readonly tenantId: string) {
+    if (!tenantId) throw new Error("tenantId fiscal obrigatorio");
+  }
+
   async claim(input: SubmissionInsert): Promise<ClaimResult> {
     const sql = database();
     const inserted = await sql<DbRow[]>`
       INSERT INTO dgii_ecf_submissions (
-        id, environment, issuer_rnc, encf, idempotency_key, input_hash,
+        id, tenant_id, environment, issuer_rnc, encf, idempotency_key, input_hash,
         xml_hash, signed_xml_ciphertext, signed_xml_iv, signed_xml_auth_tag, status
       ) VALUES (
-        ${input.id}, ${input.environment}, ${input.issuerRnc}, ${input.encf},
+        ${input.id}, ${this.tenantId}, ${input.environment}, ${input.issuerRnc}, ${input.encf},
         ${input.idempotencyKey}, ${input.inputHash}, ${input.xmlHash},
         ${input.encryptedXml.ciphertext}, ${input.encryptedXml.iv},
         ${input.encryptedXml.authTag}, ${input.status}
@@ -103,7 +93,8 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
 
     const byKey = await sql<DbRow[]>`
       SELECT * FROM dgii_ecf_submissions
-      WHERE environment = ${input.environment}
+      WHERE tenant_id = ${this.tenantId}
+        AND environment = ${input.environment}
         AND idempotency_key = ${input.idempotencyKey}
       LIMIT 1
     `;
@@ -116,7 +107,8 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
 
     const byDocument = await sql<DbRow[]>`
       SELECT * FROM dgii_ecf_submissions
-      WHERE environment = ${input.environment}
+      WHERE tenant_id = ${this.tenantId}
+        AND environment = ${input.environment}
         AND issuer_rnc = ${input.issuerRnc}
         AND encf = ${input.encf}
       LIMIT 1
@@ -132,7 +124,9 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
 
   async findById(id: string): Promise<SubmissionRecord | null> {
     const rows = await database()<DbRow[]>`
-      SELECT * FROM dgii_ecf_submissions WHERE id = ${id} LIMIT 1
+      SELECT * FROM dgii_ecf_submissions
+      WHERE id = ${id} AND tenant_id = ${this.tenantId}
+      LIMIT 1
     `;
     return rows[0] ? record(rows[0]) : null;
   }
@@ -156,7 +150,7 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
         submitted_at = ${next.submittedAt},
         last_checked_at = ${next.lastCheckedAt},
         updated_at = NOW()
-      WHERE id = ${id}
+      WHERE id = ${id} AND tenant_id = ${this.tenantId}
       RETURNING *
     `;
     if (!rows[0]) throw new Error("Submissao nao encontrada");

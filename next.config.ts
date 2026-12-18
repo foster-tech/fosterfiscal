@@ -1,5 +1,14 @@
 import type { NextConfig } from "next";
 
+const fiscalRuntimeFiles = [
+  "./schemas/dgii/ecf-31-v1.0.xsd",
+  "./schemas/dgii/ecf-34-v1.0.xsd",
+  "./node_modules/xmllint-wasm/package.json",
+  "./node_modules/xmllint-wasm/index-node.js",
+  "./node_modules/xmllint-wasm/xmllint-node.js",
+  "./node_modules/xmllint-wasm/xmllint.wasm",
+];
+
 const nextConfig: NextConfig = {
   serverExternalPackages: ["xmllint-wasm"],
   async rewrites() {
@@ -11,14 +20,9 @@ const nextConfig: NextConfig = {
     ];
   },
   outputFileTracingIncludes: {
-    "/api/dgii/ecf/**": [
-      "./schemas/dgii/ecf-31-v1.0.xsd",
-      "./schemas/dgii/ecf-34-v1.0.xsd",
-      "./node_modules/xmllint-wasm/package.json",
-      "./node_modules/xmllint-wasm/index-node.js",
-      "./node_modules/xmllint-wasm/xmllint-node.js",
-      "./node_modules/xmllint-wasm/xmllint.wasm",
-    ],
+    "/api/dgii/ecf/**": fiscalRuntimeFiles,
+    "/api/invoices/**": fiscalRuntimeFiles,
+    "/mcp": fiscalRuntimeFiles,
   },
 };
 

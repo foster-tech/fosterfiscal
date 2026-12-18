@@ -8,6 +8,8 @@
     "start": "next start",
     "db:migrate:invoices": "node --env-file=.env --import tsx scripts/apply-invoice-migration.ts",
     "db:sequences:register": "node --env-file=.env --import tsx scripts/register-dgii-sequences.ts",
+    "invoice:draft:create": "node --env-file=.env --import tsx scripts/create-invoice-draft.ts",
+    "invoice:draft:transmit": "node --env-file=.env --import tsx scripts/transmit-invoice-draft.ts",
     "certification:prepare": "node --env-file=.env --import tsx scripts/prepare-certification-set.ts",
     "certification:auth": "node --env-file=.env --import tsx scripts/test-certification-auth.ts",
     "certification:approval:prepare": "node --env-file=.env --import tsx scripts/prepare-commercial-approvals.ts",
@@ -24,22 +26,30 @@
     "production:credit-notes:prepare": "node --env-file=.env --import tsx scripts/generate-production-credit-notes.ts",
     "production:credit-notes:send": "node --env-file=.env --import tsx scripts/send-production-credit-notes.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test lib/dgii/dgii.test.ts lib/dgii/ecf/ecf.test.ts lib/dgii/ecf/submission.test.ts lib/dgii/certification/gateway.test.ts lib/dgii/inbound/inbound.test.ts lib/invoices/service.test.ts"
+    "test": "tsx --test lib/dgii/dgii.test.ts lib/dgii/ecf/ecf.test.ts lib/dgii/ecf/submission.test.ts lib/dgii/certification/gateway.test.ts lib/dgii/inbound/inbound.test.ts lib/invoices/service.test.ts lib/tenants/tenants.test.ts"
   },
   "dependencies": {
     "@f-o-t/crypto": "^1.3.1",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@opentelemetry/api": "^1.9.0",
+    "@vercel/otel": "^2.0.0",
     "@xmldom/xmldom": "^0.9.12",
+    "better-auth": "^1.7.30",
     "decimal.js": "^10.6.0",
-    "next": "^16.0.0",
+    "mcp-handler": "^2.5.0",
+    "next": "^16.5.1",
+    "pg": "^8.16.3",
     "postgres": "^3.4.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "xml-crypto": "^6.4.0",
-    "xmllint-wasm": "^5.3.0"
+    "xmllint-wasm": "^5.3.0",
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@peculiar/x509": "^1.14.0",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.16.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "tsx": "^4.20.6",

@@ -540,6 +540,103 @@ TrackId e consulta seu estado. Nenhum candidato mantém o resultado indeterminad
 para nova consulta posterior; múltiplos candidatos exigem revisão manual. O
 sistema deliberadamente não promete semântica “exactly once”.
 
+## Arquitetura multiempresa
+
+O FosterFiscal usa um único deploy, um único PostgreSQL e um único endpoint MCP
+para todas as empresas. Não é necessário criar projeto, servidor ou conjunto de
+variáveis da Vercel por cliente.
+
+O Bearer token identifica simultaneamente a empresa e o ambiente (`testecf` ou
+`ecf`). A partir dele, o backend carrega somente o RNC, certificado, senha,
+chaves, faixas e documentos daquela empresa. Todas as tabelas fiscais possuem
+`tenant_id`; consultas, reservas de sequência, idempotência e submissões são
+filtradas por esse identificador. Um UUID pertencente a outro cliente retorna
+404, ainda que seja conhecido.
+
+Certificado e senha nunca são enviados ao ChatGPT. Eles são validados no
+cadastro e persistidos em um envelope AES-256-GCM vinculado à empresa e ao
+ambiente. O banco guarda apenas SHA-256 dos tokens dos agentes; o token em claro
+é retornado uma única vez.
+
+### Preparação do ambiente multiempresa
+
+Gere, guarde e configure na Vercel dois segredos independentes:
+
+```powershell
+$adminToken = [Convert]::ToBase64String(
+  [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48)
+)
+$masterKey = [Convert]::ToBase64String(
+  [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+)
+Set-Clipboard -Value "FISCAL_ADMIN_TOKEN=$adminToken`nFISCAL_TENANT_MASTER_KEY_BASE64=$masterKey"
+Remove-Variable adminToken, masterKey
+```
+
+Depois configure `FISCAL_ADMIN_TOKEN` e
+`FISCAL_TENANT_MASTER_KEY_BASE64`, aplique `npm run db:migrate:invoices` e faça
+novo deploy. A chave mestra deve permanecer estável e ter backup seguro; perdê-la
+impede abrir as credenciais cadastradas.
+
+### Portal do cliente
+
+O portal permite cadastro e login com e-mail e senha, cria um tenant isolado e
+oferece as rotas protegidas `/dashboard`, `/dashboard/notas` e
+`/dashboard/configuracoes`. Nele o proprietário pode:
+
+- consultar indicadores e documentos já criados;
+- criar e revogar tokens da API, escolhendo ambiente e permissões;
+- cadastrar e desativar faixas E31 e E34 autorizadas;
+- personalizar logotipo, cores, contatos e nota fiscal com prévia A4.
+
+A autenticação usa Better Auth no mesmo PostgreSQL. Em produção, configure dois
+valores adicionais na Vercel:
+
+```text
+BETTER_AUTH_SECRET=<valor aleatorio com no minimo 32 bytes>
+BETTER_AUTH_URL=https://seu-dominio-publico
+```
+
+O cadastro público não habilita transmissão nem aceita certificado pelo
+navegador. A credencial fiscal continua sendo validada e cifrada pelo fluxo
+administrativo antes de liberar produção.
+
+### Cadastro de uma empresa
+
+O endpoint administrativo é `POST /api/admin/tenants`, protegido por
+`Authorization: Bearer <FISCAL_ADMIN_TOKEN>`. Use como base
+`examples/tenant-onboarding.example.json`. O cadastro:
+
+1. valida o PKCS#12, a senha, a validade e a chave privada RSA;
+2. cria ou associa a entidade pelo RNC;
+3. cifra as credenciais e gera chaves internas exclusivas;
+4. cadastra as faixas e-NCF sem sobreposição;
+5. devolve um token do agente uma única vez.
+
+Exemplo:
+
+```powershell
+$adminToken = Read-Host "FISCAL_ADMIN_TOKEN"
+$cadastro = Invoke-RestMethod `
+  -Method Post `
+  -Uri "https://fosterfiscal.vercel.app/api/admin/tenants" `
+  -Headers @{ Authorization = "Bearer $adminToken" } `
+  -ContentType "application/json" `
+  -InFile ".\tenant-onboarding.json"
+$cadastro.onboarding.apiKey.token | Set-Clipboard
+Remove-Variable adminToken
+```
+
+No MCP personalizado do cliente, use sempre a mesma URL
+`https://fosterfiscal.vercel.app/mcp` e informe somente o token retornado para
+aquele cliente. Tokens podem ter permissões reduzidas; por exemplo, um agente de
+consulta pode receber apenas `invoices:read` e `invoices:status`.
+
+As variáveis globais `FISCAL_ISSUER_*`, `DGII_CERT_*` e `FISCAL_API_TOKEN`
+continuam temporariamente como compatibilidade da FosterTech. Novos clientes não
+dependem delas. Depois de migrar a chave da FosterTech para a tabela multiempresa,
+essa compatibilidade poderá ser removida.
+
 ## API genérica de faturas para ChatGPT
 
 A API cria primeiro um rascunho não fiscal. Ela calcula os totais no servidor,
@@ -554,8 +651,9 @@ Rotas:
 - `GET /api/invoices/{id}/status` — consulta o resultado oficial;
 - `GET /api/openapi` — contrato OpenAPI para uma Action do ChatGPT.
 
-Todas as rotas fiscais aceitam `Authorization: Bearer <FISCAL_API_TOKEN>` ou
-`x-fiscal-api-token`. A criação também exige `Idempotency-Key`.
+Todas as rotas fiscais aceitam `Authorization: Bearer <TOKEN_DA_EMPRESA>` ou
+`x-fiscal-api-token`. A criação também exige `Idempotency-Key`. O mesmo token é
+usado no MCP e nunca deve ser compartilhado entre clientes.
 
 Exemplo de rascunho:
 
@@ -593,16 +691,18 @@ no rascunho e a frase literal:
 
 ### Banco e sequências
 
-Execute `npm run db:migrate:invoices` para aplicar as migrações 003 e 004. Depois cadastre uma faixa
-que a DGII tenha autorizado para o ambiente correto. Exemplo ilustrativo — não
+Execute `npm run db:migrate:invoices` para aplicar as migrações 003 a 006.
+Para novos clientes, as faixas são cadastradas atomicamente pelo endpoint de
+onboarding. O SQL abaixo permanece apenas como exemplo legado ilustrativo — não
 copie números de sequência sem conferir a autorização oficial:
 
 ```sql
 INSERT INTO dgii_ecf_sequences (
-  id, environment, issuer_rnc, document_type, prefix,
+  id, tenant_id, environment, issuer_rnc, document_type, prefix,
   next_number, end_number, expires_on
 ) VALUES (
   '00000000-0000-4000-8000-000000000031',
+  '00000000-0000-4000-8000-000000000001',
   'testecf', '132071506', 31, 'E31',
   1, 1000, DATE '2027-12-31'
 );
@@ -640,8 +740,9 @@ Os testes de submissão usam transporte e repositório simulados; `npm test` e
 ## Limites desta fase
 
 A API genérica suporta atualmente e-CF tipo 31, o tipo implementado pelo gerador
-e XSD desta fase. Ainda não gera representação impressa/PDF/QR pela nova rota,
-não envia automaticamente ao receptor e não oferece tela administrativa para
-cadastrar faixas. O ambiente de produção existe, mas permanece bloqueado por
-configuração explícita e só deve ser ativado após cadastrar sequências realmente
-autorizadas pela DGII.
+e XSD desta fase. Ainda não gera representação impressa/PDF/QR pela nova rota e
+não envia automaticamente ao receptor. O portal cobre a administração cotidiana;
+o certificado continua no onboarding administrativo para não expor credenciais
+fiscais ao navegador. O ambiente de produção permanece bloqueado por confirmação
+explícita e só deve ser ativado após cadastrar sequências realmente autorizadas
+pela DGII.

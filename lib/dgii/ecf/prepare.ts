@@ -37,6 +37,7 @@ export type Ecf31Input = {
     rnc: string;
     legalName: string;
     address: string;
+    additionalInformation?: string;
     issueDate: string;
   };
   buyer: {
@@ -331,6 +332,13 @@ export function parseEcf31Input(raw: unknown, now = new Date()): {
     issues,
     100,
   );
+  const issuerAdditionalInformation = optionalString(
+    issuer,
+    "additionalInformation",
+    "issuer.additionalInformation",
+    issues,
+    250,
+  );
   const buyerLegalName = requiredString(
     buyer,
     "legalName",
@@ -450,6 +458,7 @@ export function parseEcf31Input(raw: unknown, now = new Date()): {
         rnc: issuerRnc,
         legalName: issuerLegalName,
         address: issuerAddress,
+        additionalInformation: issuerAdditionalInformation,
         issueDate,
       },
       buyer: {
@@ -607,6 +616,9 @@ export function buildUnsignedEcf31Xml(
     tag("RNCEmisor", input.issuer.rnc),
     tag("RazonSocialEmisor", input.issuer.legalName),
     tag("DireccionEmisor", input.issuer.address),
+    input.issuer.additionalInformation
+      ? tag("InformacionAdicionalEmisor", input.issuer.additionalInformation)
+      : "",
     tag("FechaEmision", input.issuer.issueDate),
     "</Emisor><Comprador>",
     tag("RNCComprador", input.buyer.rnc),

@@ -17,7 +17,7 @@ import {
   ReceptionResult,
   submitEcf,
 } from "./gateway";
-import { encryptSignedXml, loadStorageEncryptionKey } from "./storage-crypto";
+import { decryptSignedXml, encryptSignedXml, loadStorageEncryptionKey } from "./storage-crypto";
 import {
   DGII_TARGET_ENVIRONMENT,
   SubmissionRecord,
@@ -60,6 +60,7 @@ export class SubmissionServiceError extends Error {
       | "idempotency_conflict"
       | "document_conflict"
       | "not_found"
+      | "not_retryable"
       | "configuration",
     message: string,
     public readonly httpStatus: number,
@@ -304,6 +305,106 @@ export async function sendEcf(
       diagnostic: safeDiagnostic(error),
     });
     return publicRecord(updated, false);
+  }
+}
+
+export async function retryEcfSubmission(
+  id: string,
+  config: SubmissionServiceConfig,
+  dependencies: SubmissionDependencies,
+) {
+  const environment = targetEnvironment(config);
+  if (!config.enabled) {
+    throw new SubmissionServiceError(
+      "submission_disabled",
+      `O envio ${environment} esta desabilitado no servidor`,
+      503,
+    );
+  }
+  const record = await dependencies.repository.findById(id);
+  if (!record || record.environment !== environment) {
+    throw new SubmissionServiceError("not_found", "Submissao nao encontrada", 404);
+  }
+  if (record.trackId) return publicRecord(record, true);
+  const diagnostic = record.diagnostic as Record<string, unknown> | null;
+  if (
+    record.status !== "authentication_failed"
+    || diagnostic?.possibleReceipt !== false
+  ) {
+    throw new SubmissionServiceError(
+      "not_retryable",
+      "Somente falhas anteriores a recepcao, sem possibilidade de recebimento, podem ser repetidas",
+      409,
+      record.id,
+    );
+  }
+  if (!config.p12Base64 || !config.certificatePassword || !config.storageEncryptionKeyBase64) {
+    throw new SubmissionServiceError("configuration", "Configuracao fiscal incompleta", 503);
+  }
+
+  const key = loadStorageEncryptionKey(config.storageEncryptionKeyBase64);
+  const xml = decryptSignedXml(record.encryptedXml, key);
+  const authenticate = dependencies.authenticate ?? defaultAuthenticate(environment);
+  let session: DgiiAuthSession;
+  try {
+    session = await authenticate(authConfig(config));
+  } catch (error: unknown) {
+    if (!(error instanceof DgiiAuthenticationError)) throw error;
+    const updated = await dependencies.repository.update(record.id, {
+      status: "authentication_failed",
+      diagnostic: safeDiagnostic(error),
+    });
+    return publicRecord(updated, true);
+  }
+
+  const submit = dependencies.submit ?? ((input) => submitEcf(input, environment));
+  await dependencies.repository.update(record.id, {
+    status: "indeterminate",
+    submittedAt: (dependencies.now ?? (() => new Date()))(),
+    diagnostic: {
+      stage: "submit",
+      category: "attempt_started",
+      message: "Tentativa de recepcao iniciada; aguarde o resultado persistido",
+      possibleReceipt: true,
+    },
+  });
+  try {
+    const result = await submit({
+      xml,
+      issuerRnc: record.issuerRnc,
+      encf: record.encf,
+      token: session.token,
+    });
+    const received = Boolean(result.trackId);
+    const updated = await dependencies.repository.update(record.id, {
+      status: received ? "received" : "rejected",
+      trackId: result.trackId,
+      receptionHttpStatus: result.httpStatus,
+      diagnostic: received
+        ? null
+        : {
+            stage: "submit",
+            category: "dgii_rejection",
+            message: result.message ?? result.error ?? "Recepcao sem TrackId",
+            possibleReceipt: false,
+          },
+    });
+    return publicRecord(updated, true);
+  } catch (error: unknown) {
+    if (!(error instanceof DgiiGatewayError)) throw error;
+    const status = error.type === "authentication"
+      ? "authentication_failed"
+      : error.type === "http" && error.httpStatus !== null && error.httpStatus < 500
+        ? "rejected"
+        : error.afterPossibleReceipt
+          ? "indeterminate"
+          : "communication_failure";
+    const updated = await dependencies.repository.update(record.id, {
+      status,
+      receptionHttpStatus: error.httpStatus,
+      diagnostic: safeDiagnostic(error),
+    });
+    return publicRecord(updated, true);
   }
 }
 

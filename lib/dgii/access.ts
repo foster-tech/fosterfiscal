@@ -1,8 +1,20 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
+import { invoiceRuntimeConfig } from "@/lib/invoices/service";
+import {
+  FISCAL_SCOPES,
+  type FiscalScope,
+} from "@/lib/tenants/constants";
+import { findFiscalContextByToken } from "@/lib/tenants/repository";
+import { hasFiscalScope, type FiscalRequestContext } from "@/lib/tenants/types";
+
 export type AccessCheck =
   | { authorized: true }
+  | { authorized: false; response: NextResponse };
+
+export type FiscalAccessCheck =
+  | { authorized: true; context: FiscalRequestContext }
   | { authorized: false; response: NextResponse };
 
 function tokenMatches(receivedToken: string | null, expectedToken: string): boolean {
@@ -53,17 +65,64 @@ export function authorizeDgiiTest(request: NextRequest): AccessCheck {
   return { authorized: true };
 }
 
-/** Autorizacao da API de faturacao usada por integracoes, inclusive ChatGPT. */
-export function authorizeFiscalApi(request: NextRequest): AccessCheck {
+function legacyFiscalContext(): FiscalRequestContext {
+  const config = invoiceRuntimeConfig();
+  return {
+    tenantId: config.tenantId,
+    tenantSlug: "fostertech-legacy",
+    environment: config.environment,
+    apiKeyId: null,
+    scopes: FISCAL_SCOPES,
+    legacy: true,
+    config,
+  };
+}
+
+/** Autorizacao multiempresa usada por integracoes, inclusive ChatGPT/MCP. */
+export async function authorizeFiscalApi(
+  request: NextRequest,
+  requiredScope?: FiscalScope,
+): Promise<FiscalAccessCheck> {
   const expectedToken = process.env.FISCAL_API_TOKEN ?? process.env.DGII_TEST_TOKEN;
+  const received = request.headers.get("x-fiscal-api-token") ?? bearerToken(request);
+  if (!received) {
+    return { authorized: false, response: noStoreJson({ error: "Nao autorizado" }, 401) };
+  }
+
+  try {
+    const context = expectedToken && tokenMatches(received, expectedToken)
+      ? legacyFiscalContext()
+      : await findFiscalContextByToken(received);
+    if (!context) {
+      return { authorized: false, response: noStoreJson({ error: "Nao autorizado" }, 401) };
+    }
+    if (requiredScope && !hasFiscalScope(context, requiredScope)) {
+      return {
+        authorized: false,
+        response: noStoreJson({ error: "Token sem permissao para esta operacao" }, 403),
+      };
+    }
+    return { authorized: true, context };
+  } catch (error: unknown) {
+    console.error("Falha ao resolver o contexto fiscal", {
+      type: error instanceof Error ? error.name : "UnknownError",
+    });
+    return {
+      authorized: false,
+      response: noStoreJson({ error: "API fiscal indisponivel" }, 503),
+    };
+  }
+}
+
+export function authorizeFiscalAdmin(request: NextRequest): AccessCheck {
+  const expectedToken = process.env.FISCAL_ADMIN_TOKEN;
   if (!expectedToken) {
     return {
       authorized: false,
-      response: noStoreJson({ error: "API fiscal indisponivel: configuracao ausente" }, 503),
+      response: noStoreJson({ error: "Administracao fiscal indisponivel" }, 503),
     };
   }
-
-  const received = request.headers.get("x-fiscal-api-token") ?? bearerToken(request);
+  const received = request.headers.get("x-fiscal-admin-token") ?? bearerToken(request);
   if (!tokenMatches(received, expectedToken)) {
     return { authorized: false, response: noStoreJson({ error: "Nao autorizado" }, 401) };
   }

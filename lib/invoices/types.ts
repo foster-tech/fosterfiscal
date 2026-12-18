@@ -20,6 +20,7 @@ export type InvoiceDraftStatus =
 
 export type InvoiceDraftRecord = {
   id: string;
+  tenantId: string;
   environment: SubmissionEnvironment;
   issuerRnc: string;
   documentType: 31;
@@ -40,6 +41,7 @@ export type InvoiceDraftRecord = {
 export type InvoiceDraftInsert = Pick<
   InvoiceDraftRecord,
   | "id"
+  | "tenantId"
   | "environment"
   | "issuerRnc"
   | "documentType"

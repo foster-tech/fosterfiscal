@@ -34,3 +34,5 @@ examples/certificacion/approvals/generated/
 examples/certificacion/simulation/generated/
 examples/certificacion/simulation/recovery/generated/
 examples/certificacion/simulation/completion/generated/
+
+.vercel
