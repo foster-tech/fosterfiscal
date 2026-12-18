@@ -18,8 +18,15 @@ function authSecret(): string {
 function authPool(): Pool {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL nao configurada");
+  const parsedConnection = new URL(connectionString);
+  const sslMode = parsedConnection.searchParams.get("sslmode")?.toLowerCase();
+  if (sslMode === "prefer" || sslMode === "require" || sslMode === "verify-ca") {
+    // pg 8 treats these modes as verify-full and warns on stderr. Make the
+    // effective behavior explicit now so Vercel does not report a false error.
+    parsedConnection.searchParams.set("sslmode", "verify-full");
+  }
   globalAuth.fosterFiscalAuthPool ??= new Pool({
-    connectionString,
+    connectionString: parsedConnection.toString(),
     max: 3,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 20_000,
