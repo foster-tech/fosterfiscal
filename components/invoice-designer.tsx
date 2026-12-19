@@ -73,33 +73,57 @@ export function InvoiceDesigner({
       <section className="preview-stage">
         <div className="preview-toolbar"><div><Icon name="eye" /><span>Vista previa</span><small>Formato A4 · 100%</small></div><span className="preview-live"><i />En vivo</span></div>
         <div className="invoice-paper" style={style}>
-          <div className="invoice-top-rule" />
           <header className="invoice-header">
             <div className="invoice-brand-area">
-              {branding.showLogo && branding.logoUrl ? <img src={branding.logoUrl} alt={`Logotipo de ${tenant.legalName}`} /> : <BrandMark href="#" />}
-              <div><strong>{tenant.legalName}</strong><p>RNC: {tenant.rnc}</p><p>{tenant.address}</p>{branding.contactPhone && <p>{branding.contactPhone}</p>}{branding.contactEmail && <p>{branding.contactEmail}</p>}{branding.website && <p>{branding.website.replace(/^https?:\/\//, "")}</p>}</div>
+              {branding.showLogo && (
+                <div className="invoice-logo">
+                  {branding.logoUrl ? <img src={branding.logoUrl} alt={`Logotipo de ${tenant.legalName}`} /> : <BrandMark href="#" />}
+                </div>
+              )}
+              <div className="invoice-issuer-details">
+                <strong>{tenant.legalName}</strong>
+                <p>{tenant.address}</p>
+                {branding.contactPhone && <p>Tel. {branding.contactPhone}</p>}
+                {branding.contactEmail && <p>{branding.contactEmail}</p>}
+                {branding.website && <p>{branding.website.replace(/^https?:\/\//, "")}</p>}
+                <b>RNC: {tenant.rnc}</b>
+              </div>
             </div>
             <div className="invoice-document-id">
-              <span>RNC {tenant.rnc}</span>
-              <h2>{branding.documentTitle}</h2>
-              <div><small>e-NCF</small><strong>E310000000001</strong></div>
-              <p>Fecha de vencimiento secuencia: <strong>31/12/2027</strong></p>
+              <h2>Factura</h2>
+              <p className="invoice-document-type">{branding.documentTitle}</p>
+              <dl>
+                <div><dt>e-NCF:</dt><dd>E310000000013</dd></div>
+                <div><dt>Fecha de emisión:</dt><dd>{previewDate}</dd></div>
+                <div><dt>Vencimiento:</dt><dd>30 días</dd></div>
+                <div><dt>Vence secuencia:</dt><dd>31-12-2027</dd></div>
+                <div><dt>Términos:</dt><dd>Crédito - 30 días</dd></div>
+              </dl>
             </div>
           </header>
-          <div className="invoice-meta">
-            <div><small>FACTURADO A</small><strong>COMPAÑÍA DOMINICANA DE TELÉFONOS, S.A.</strong><p>RNC 101001577</p><p>Av. John F. Kennedy 54, Santo Domingo</p></div>
-            <dl><div><dt>Fecha de emisión</dt><dd>{previewDate}</dd></div><div><dt>Condición de pago</dt><dd>Crédito</dd></div><div><dt>Vencimiento</dt><dd>30 días</dd></div><div><dt>Orden de compra</dt><dd>4500123456</dd></div></dl>
-          </div>
-          <table className="invoice-lines"><thead><tr><th>#</th><th>Descripción</th><th>Cant.</th><th>Precio</th><th>ITBIS</th><th>Total</th></tr></thead><tbody>
-            <tr><td>01</td><td><strong>Servicios profesionales</strong><small>Servicios correspondientes al período facturado</small></td><td>1.00</td><td>RD$ 75,000.00</td><td>18%</td><td>RD$ 75,000.00</td></tr>
-            <tr><td>02</td><td><strong>Soporte técnico especializado</strong><small>Asistencia y acompañamiento operativo</small></td><td>1.00</td><td>RD$ 25,000.00</td><td>18%</td><td>RD$ 25,000.00</td></tr>
+          <section className="invoice-buyer">
+            <small>FACTURAR A</small>
+            <div><div><strong>COMPAÑÍA DOMINICANA DE TELÉFONOS, S.A.</strong><b>RNC: 101001577</b></div><p>Edif. Corporativo, Av. John F. Kennedy #54, Serrallés, Santo Domingo, República Dominicana</p></div>
+          </section>
+          <table className="invoice-lines"><thead><tr><th>Cant.</th><th>Descripción</th><th>Precio</th><th>ITBIS</th><th>Total</th></tr></thead><tbody>
+            <tr><td>1</td><td><strong>Servicio de Análisis y Desarrollo</strong><small>Soporte al sistema Ensemble (Horizonte). PO: 4600007706.</small></td><td>RD$ 213,000.00</td><td>RD$ 38,340.00</td><td><strong>RD$ 251,340.00</strong></td></tr>
           </tbody></table>
           <div className="invoice-summary">
-            <div className="invoice-payment"><small>INFORMACIÓN DE PAGO</small><p>Transferencia bancaria</p><p>Banco · Cuenta corriente •••• 4821</p></div>
-            <dl><div><dt>Subtotal</dt><dd>RD$ 100,000.00</dd></div><div><dt>ITBIS (18%)</dt><dd>RD$ 18,000.00</dd></div><div className="invoice-total"><dt>Total</dt><dd>RD$ 118,000.00</dd></div></dl>
+            <div className="invoice-security">
+              <div className="invoice-qr" aria-label="Código QR ilustrativo"><i /><i /><i /></div>
+              <strong>Código de seguridad: SzNOM5</strong>
+              <p>Fecha de firma digital: 09-12-2026 16:00:52</p>
+            </div>
+            <dl><div><dt>Subtotal</dt><dd>RD$ 213,000.00</dd></div><div><dt>ITBIS (18%)</dt><dd>RD$ 38,340.00</dd></div><div className="invoice-total"><dt>Total general</dt><dd>RD$ 251,340.00</dd></div></dl>
           </div>
-          <div className="invoice-note"><strong>NOTA FISCAL</strong><p>{branding.footerNote}</p></div>
-          <footer className="invoice-footer"><div><span /><p>Firma autorizada</p></div><p>Documento generado electrónicamente por FosterFiscal</p><span className="invoice-qr" aria-label="Código QR ilustrativo">▦</span></footer>
+          <section className="invoice-note">
+            <strong>NOTAS</strong>
+            <p>Orden de compra (PO): 4600007706</p>
+            <p>Instrucciones de transferencia bancaria configuradas por la empresa.</p>
+            <p>{branding.footerNote}</p>
+          </section>
+          <div className="invoice-signatures"><div><span /><p>Firma autorizada</p></div><div><span /><p>Recibido por</p></div></div>
+          <footer className="invoice-footer"><p>Representación impresa de e-CF - Foster Fiscal</p><span>E310000000013</span></footer>
         </div>
         <p className="preview-disclaimer"><Icon name="shield" />Esta vista previa utiliza datos ilustrativos. Los datos fiscales reales se completan automáticamente en cada emisión.</p>
       </section>
