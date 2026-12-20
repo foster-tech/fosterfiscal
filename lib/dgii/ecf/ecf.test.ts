@@ -13,7 +13,7 @@ import {
   Ecf31Input,
   parseEcf31Input,
 } from "./prepare";
-import { diagnoseXsdRuntimeError, ECF31_SCHEMA, validateEcf31Xsd } from "./xsd";
+import { ECF_SCHEMAS,validateDgiiXsd, diagnoseXsdRuntimeError, ECF31_SCHEMA, validateEcf31Xsd } from "./xsd";
 import {
   signXmlDocument,
   SigningMaterial,
@@ -184,4 +184,16 @@ test("sanitiza diagnostico interno do runtime XSD", () => {
   assert.equal(diagnostic.causeCode, "MODULE_NOT_FOUND");
   assert.doesNotMatch(diagnostic.message, /\/var\/task/);
   assert.match(diagnostic.message, /\[path\]/);
+});
+test("anulação integral E34 possui referência e assinatura válidas no XSD",async()=>{
+ const input=syntheticInput();
+ const xml=buildUnsignedEcf31Xml(input,calculateEcf31Totals(input),{
+ number:"E340000000001",encf:input.document.eNCF,date:input.issuer.issueDate,indicator:0,reason:"Anulación total"
+ });
+ const material=await ephemeralMaterial();
+ const signed=signXmlDocument(xml,material,"ECF");
+ const validation=await validateDgiiXsd(signed,ECF_SCHEMAS["34"],"ecf-34.xml");
+ assert.equal(validation.valid,true,JSON.stringify(validation.errors));
+ assert.match(xml,/<NCFModificado>E310000000001<\/NCFModificado>/);
+ verifyXmlSignature(signed,material,"ECF");
 });

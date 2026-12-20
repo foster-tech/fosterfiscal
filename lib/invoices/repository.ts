@@ -43,7 +43,7 @@ function isoDate(value: string | Date | null): string | null {
 }
 
 function record(row: DraftRow): InvoiceDraftRecord {
-  if ((row.environment !== "testecf" && row.environment !== "ecf") || row.document_type !== 31) {
+  if ((row.environment !== "testecf" && row.environment !== "ecf") || (row.document_type !== 31 && row.document_type !== 34)) {
     throw new Error("Rascunho fiscal persistido com escopo inesperado");
   }
   return {
@@ -51,7 +51,7 @@ function record(row: DraftRow): InvoiceDraftRecord {
     tenantId: row.tenant_id,
     environment: row.environment as SubmissionEnvironment,
     issuerRnc: row.issuer_rnc,
-    documentType: 31,
+    documentType: row.document_type,
     idempotencyKey: row.idempotency_key,
     inputHash: row.input_hash,
     payload: row.payload,
@@ -87,6 +87,16 @@ export class PostgresInvoiceRepository implements InvoiceRepository {
       ON CONFLICT DO NOTHING
       RETURNING *
     `;
+    if (!inserted[0] && input.documentType===34) {
+      const renewed=await sql<DraftRow[]>`
+        UPDATE invoice_drafts SET payload=${sql.json(input.payload)},input_hash=${input.inputHash},
+        confirmation_expires_at=${input.confirmationExpiresAt}, updated_at=NOW()
+        WHERE tenant_id=${this.tenantId} AND environment=${input.environment}
+          AND document_type=34 AND idempotency_key=${input.idempotencyKey}
+          AND status='draft' AND encf IS NULL AND confirmation_expires_at<=NOW()
+        RETURNING *`;
+      if(renewed[0]) return {kind:"existing",record:record(renewed[0])};
+    }
     if (inserted[0]) return { kind: "created", record: record(inserted[0]) };
 
     const rows = await sql<DraftRow[]>`
@@ -121,7 +131,7 @@ export class PostgresInvoiceRepository implements InvoiceRepository {
       `;
       const draft = drafts[0];
       if (!draft) throw new Error("invoice_not_found");
-      if (draft.encf && draft.sequence_expiration_date) {
+      if (draft.encf && draft.status === 'issue_failed' && !draft.submission_id) {
         const rows = await tx<DraftRow[]>`
           UPDATE invoice_drafts SET status = 'issuing', updated_at = NOW()
           WHERE id = ${id} AND tenant_id = ${this.tenantId}
@@ -139,7 +149,7 @@ export class PostgresInvoiceRepository implements InvoiceRepository {
           AND issuer_rnc = ${draft.issuer_rnc}
           AND document_type = ${draft.document_type}
           AND active = true
-          AND expires_on >= CURRENT_DATE
+          AND (expires_on >= CURRENT_DATE OR (document_type=34 AND expires_on IS NULL))
           AND next_number <= end_number
         ORDER BY expires_on, next_number
         LIMIT 1
@@ -150,7 +160,7 @@ export class PostgresInvoiceRepository implements InvoiceRepository {
       const nextNumber = Number(sequence.next_number);
       const digits = 13 - sequence.prefix.length;
       const encf = `${sequence.prefix}${String(nextNumber).padStart(digits, "0")}`;
-      if (!/^E31\d{10}$/.test(encf)) throw new Error("sequence_invalid");
+      if (!/^E3[14]\d{10}$/.test(encf) || sequence.prefix !== `E${draft.document_type}`) throw new Error("sequence_invalid");
 
       await tx`
         UPDATE dgii_ecf_sequences

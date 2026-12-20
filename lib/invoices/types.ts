@@ -2,7 +2,8 @@ import type { CalculatedTotals, Ecf31Input } from "@/lib/dgii/ecf/prepare";
 import type { JsonObject, SubmissionEnvironment, SubmissionStatus } from "@/lib/dgii/ecf/submission-types";
 
 export type InvoiceDraftPayload = {
-  documentType: 31;
+  documentType: 31 | 34;
+  credit?: { encf:string; date:string; reason:string };
   document: Pick<
     Ecf31Input["document"],
     "incomeType" | "paymentType" | "paymentDueDate" | "amountsIncludeTax"
@@ -23,7 +24,7 @@ export type InvoiceDraftRecord = {
   tenantId: string;
   environment: SubmissionEnvironment;
   issuerRnc: string;
-  documentType: 31;
+  documentType: 31 | 34;
   idempotencyKey: string;
   inputHash: string;
   payload: InvoiceDraftPayload;

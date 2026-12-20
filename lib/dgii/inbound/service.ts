@@ -38,6 +38,7 @@ const DATE_TIME = /^(?:3[01]|[12]\d|0[1-9])-(?:1[0-2]|0[1-9])-\d{4} (?:2[0-3]|[0
 const MONEY = /^\d{1,16}\.\d{2}$/;
 
 export type InboundConfig = {
+  scope?:string;
   receiverRnc: string;
   p12Base64: string;
   certificatePassword: string;
@@ -70,6 +71,7 @@ export type ReceiptResult = {
 };
 
 type TokenClaims = {
+  scope?:string;
   sub: string;
   name: string;
   jti: string;
@@ -432,6 +434,7 @@ export async function validateCertificateAndIssueToken(
   const claims: TokenClaims = {
     sub: certificateSubjectKey(certificate),
     name: certificateSubject(certificate),
+    scope:config.scope,
     jti: randomUUID(),
     nbf: issued - 5,
     iat: issued,
@@ -455,6 +458,7 @@ export async function receiveEcf(
 ): Promise<ReceiptResult> {
   const material = await signingMaterial(config);
   const claims = verifyToken(bearer(authorization), material, now);
+  if(claims.scope!==config.scope) throw new InboundServiceError("invalid_token",401,"Entorno incorrecto");
   let metadata: EcfMetadata;
   try {
     metadata = ecfMetadata(xml);
@@ -524,6 +528,7 @@ export async function receiveCommercialApproval(
 ): Promise<void> {
   const material = await signingMaterial(config);
   const claims = verifyToken(bearer(authorization), material, now);
+  if(claims.scope!==config.scope) throw new InboundServiceError("invalid_token",401,"Entorno incorrecto");
   const approval = commercialApproval(xml);
   let signer: X509Certificate;
   try {

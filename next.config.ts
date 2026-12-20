@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
     "/api/dgii/ecf/**": fiscalRuntimeFiles,
     "/api/invoices/**": fiscalRuntimeFiles,
     "/mcp": fiscalRuntimeFiles,
+    "/api/portal/fiscal": fiscalRuntimeFiles,
   },
 };
 

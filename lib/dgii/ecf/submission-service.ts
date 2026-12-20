@@ -36,6 +36,7 @@ type PreparedEcf = Awaited<ReturnType<typeof prepareEcf31>>;
 
 export type SubmissionDependencies = {
   repository: SubmissionRepository;
+  credit?: import("./prepare").CreditReference;
   prepare?: typeof prepareEcf31;
   authenticate?: (config: {
     p12Base64: string;
@@ -208,9 +209,11 @@ export async function sendEcf(
     );
   }
 
-  const prepare = dependencies.prepare ?? prepareEcf31;
+  const prepare = dependencies.prepare ?? ((data:unknown,options:Parameters<typeof prepareEcf31>[1])=>
+    prepareEcf31(data,{...options,credit:dependencies.credit}));
   const { prepared, input } = await prepareAndIdentify(raw, config, prepare);
-  const inputHash = hashStructuredInput(raw);
+  if(dependencies.credit) input.document.eNCF=dependencies.credit.number;
+  const inputHash = hashStructuredInput(dependencies.credit ? {raw,credit:dependencies.credit}:raw);
   const xmlHash = sha256(prepared.xml);
   const encryptionKey = loadStorageEncryptionKey(config.storageEncryptionKeyBase64);
   const encryptedXml = encryptSignedXml(prepared.xml, encryptionKey);

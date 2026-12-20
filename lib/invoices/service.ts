@@ -283,6 +283,22 @@ function submissionStatus(value: string): InvoiceDraftStatus {
   return value as InvoiceDraftStatus;
 }
 
+export async function createCredit(id:string,config:InvoiceRuntimeConfig,repo:InvoiceRepository,reason:string){
+ const original=await repo.findById(id);
+ if(!original || original.tenantId!==config.tenantId || original.environment!==config.environment ||
+ original.issuerRnc!==config.issuer.rnc || original.documentType!==31 || !original.encf ||
+ !["accepted","accepted_conditional"].includes(original.status) || !reason.trim() || reason.length>90)
+ throw new InvoiceServiceError("not_issuable","Documento o motivo inválido",409);
+ const payload:InvoiceDraftPayload={...original.payload,documentType:34,issueDate:dominicanDate(new Date()),
+ document:{...original.payload.document,paymentType:1,paymentDueDate:undefined},
+ credit:{encf:original.encf,date:original.payload.issueDate,reason:reason.trim()}};
+ const result=await repo.create({tenantId:config.tenantId,environment:config.environment,issuerRnc:config.issuer.rnc,
+ id:randomUUID(),documentType:34,idempotencyKey:"credit-"+id,inputHash:hashStructuredInput(payload),
+ payload,totals:original.totals,confirmationExpiresAt:new Date(Date.now()+1800000)});
+ if(result.kind==="idempotency_conflict"||result.record.status!=="draft") throw new InvoiceServiceError("idempotency_conflict","Nota existente",409);
+ return {...publicDraft(result.record),confirmation:{token:confirmationToken(result.record,config.confirmationSecret)}};
+}
+
 export async function transmitInvoiceDraft(
   id: string,
   body: { confirmation?: unknown; confirmationToken?: unknown },
@@ -309,6 +325,9 @@ export async function transmitInvoiceDraft(
   }
   verifyConfirmation(draft, body.confirmationToken, config.confirmationSecret, now);
   validateIssueDateForTransmission(draft.payload.issueDate, now);
+  if(!config.submission.enabled || (draft.documentType===34 && !draft.payload.credit)){
+    throw new InvoiceServiceError("configuration","Transmisión no habilitada",409);
+  }
 
   try {
     draft = await repository.reserveSequence(id);
@@ -326,12 +345,12 @@ export async function transmitInvoiceDraft(
     }
     throw error;
   }
-  if (!draft.encf || !draft.sequenceExpirationDate) throw new Error("Sequencia reservada incompleta");
+  if (!draft.encf || (draft.documentType===31 && !draft.sequenceExpirationDate)) throw new Error("Sequencia reservada incompleta");
 
   const raw: Ecf31Input = {
     document: {
-      eNCF: draft.encf,
-      sequenceExpirationDate: dgiiDate(draft.sequenceExpirationDate),
+      eNCF: draft.documentType===34 ? 'E31'+draft.encf.slice(3) : draft.encf,
+      sequenceExpirationDate: draft.sequenceExpirationDate ? dgiiDate(draft.sequenceExpirationDate) : "31-12-2099",
       ...draft.payload.document,
     },
     issuer: { ...config.issuer, issueDate: draft.payload.issueDate },
@@ -347,6 +366,8 @@ export async function transmitInvoiceDraft(
 
   try {
     const result = await sendEcf(raw, `invoice-${draft.id}`, config.submission, {
+      credit: draft.payload.credit ? {...draft.payload.credit, number:draft.encf,
+        indicator:dateNumber(draft.payload.issueDate)-dateNumber(draft.payload.credit.date)>30*86400000?1:0} : undefined,
       repository: new PostgresSubmissionRepository(config.tenantId),
     });
     const updated = await repository.updateAfterSubmission(

@@ -8,7 +8,7 @@ import {
 } from "../xml-signature";
 import {
   diagnoseXsdRuntimeError,
-  ECF31_SCHEMA,
+  ECF31_SCHEMA, ECF_SCHEMAS, validateDgiiXsd,
   validateEcf31Xsd,
   XsdRuntimeDiagnostic,
   XsdValidationError,
@@ -566,6 +566,7 @@ function positive(value: string): boolean {
 export function buildUnsignedEcf31Xml(
   input: Ecf31Input,
   totals: CalculatedTotals,
+  credit?:CreditReference,
 ): string {
   const buckets = input.items.reduce(
     (found, item) => found.add(item.billingIndicator),
@@ -605,9 +606,9 @@ export function buildUnsignedEcf31Xml(
     "<ECF><Encabezado>",
     tag("Version", "1.0"),
     "<IdDoc>",
-    tag("TipoeCF", 31),
-    tag("eNCF", input.document.eNCF),
-    tag("FechaVencimientoSecuencia", input.document.sequenceExpirationDate),
+    tag("TipoeCF",credit?34:31),
+    tag("eNCF",credit?.number??input.document.eNCF),
+    credit?tag("IndicadorNotaCredito",credit.indicator):tag("FechaVencimientoSecuencia", input.document.sequenceExpirationDate),
     tag("IndicadorMontoGravado", input.document.amountsIncludeTax ? 1 : 0),
     tag("TipoIngresos", input.document.incomeType),
     tag("TipoPago", input.document.paymentType),
@@ -632,12 +633,16 @@ export function buildUnsignedEcf31Xml(
     "</Totales></Encabezado><DetallesItems>",
     itemTags,
     "</DetallesItems>",
+    credit ? "<InformacionReferencia>"+tag("NCFModificado",credit.encf)+tag("FechaNCFModificado",credit.date)+
+      tag("CodigoModificacion",1)+tag("RazonModificacion",credit.reason)+"</InformacionReferencia>" : "",
     tag("FechaHoraFirma", input.signatureDateTime ?? ""),
     "</ECF>",
   ].join("");
 }
 
+export type CreditReference={number:string;encf:string;date:string;indicator:number;reason:string};
 export async function prepareEcf31(raw: unknown, config: {
+  credit?:CreditReference;
   p12Base64: string;
   certificatePassword: string;
   now?: Date;
@@ -645,7 +650,7 @@ export async function prepareEcf31(raw: unknown, config: {
   xml: string;
   totals: CalculatedTotals;
   steps: PrepareStep[];
-  schema: typeof ECF31_SCHEMA;
+  schema: typeof ECF31_SCHEMA | typeof ECF_SCHEMAS['34'];
 }> {
   const steps: PrepareStep[] = [];
   let started = performance.now();
@@ -677,7 +682,8 @@ export async function prepareEcf31(raw: unknown, config: {
   }
 
   started = performance.now();
-  const unsignedXml = buildUnsignedEcf31Xml(input, totals);
+  const credit=config.credit;
+  const unsignedXml=buildUnsignedEcf31Xml(input, totals,credit);
   steps.push({ stage: "generate_xml", success: true, durationMs: elapsed(started) });
 
   started = performance.now();
@@ -715,7 +721,7 @@ export async function prepareEcf31(raw: unknown, config: {
   started = performance.now();
   let xsdResult: Awaited<ReturnType<typeof validateEcf31Xsd>>;
   try {
-    xsdResult = await validateEcf31Xsd(signedXml);
+    xsdResult = credit ? await validateDgiiXsd(signedXml,ECF_SCHEMAS["34"],"ecf-34.xml") : await validateEcf31Xsd(signedXml);
   } catch (error: unknown) {
     steps.push({ stage: "validate_xsd", success: false, durationMs: elapsed(started) });
     throw new EcfPreparationError(
@@ -754,5 +760,5 @@ export async function prepareEcf31(raw: unknown, config: {
     );
   }
 
-  return { xml: signedXml, totals, steps, schema: ECF31_SCHEMA };
+  return { xml: signedXml, totals, steps, schema: credit ? ECF_SCHEMAS["34"] : ECF31_SCHEMA };
 }

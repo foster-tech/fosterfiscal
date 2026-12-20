@@ -190,8 +190,8 @@ export async function createPortalTenant(input: {
         VALUES (${randomUUID()}, ${input.userId}, ${tenantId}, 'owner')
       `;
       await transaction`
-        INSERT INTO fiscal_invoice_branding (tenant_id, updated_by)
-        VALUES (${tenantId}, ${input.userId})
+        INSERT INTO fiscal_invoice_branding (tenant_id, updated_by, footer_note)
+        VALUES (${tenantId}, ${input.userId}, 'Gracias por su preferencia.')
       `;
       return tenantId;
     });
