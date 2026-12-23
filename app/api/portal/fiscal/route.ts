@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { extractInvoice, invoiceAssistantConfigured, InvoiceAssistantError } from "@/lib/invoices/assistant";
 import { createCredit } from "@/lib/invoices/service";
 import { z } from "zod";
 import { database } from "@/lib/database";
@@ -16,6 +17,7 @@ import {
 import { PostgresInvoiceRepository } from "@/lib/invoices/repository";
 import {
   createInvoiceDraft,
+  reviewInvoiceDraft,
   transmitInvoiceDraft,
   refreshInvoiceStatus,
   InvoiceServiceError,
@@ -62,12 +64,56 @@ export async function POST(req: NextRequest) {
         );
       return ok();
     }
-    const config = await fiscalConfig(id, env);
+    const oidcToken = req.headers.get("x-vercel-oidc-token");
+    if (action === "assistant" && !invoiceAssistantConfigured(oidcToken))
+      throw new PortalHttpError(
+        503,
+        "El administrador debe configurar el servicio de IA para activar el asistente.",
+      );
+    const config = await fiscalConfig(id, env, ["assistant", "draft", "review"].includes(action));
     const repo = new PostgresInvoiceRepository(id);
+    if (action === "assistant") {
+      const prompt = field("prompt").trim();
+      const key = z.uuid().parse(field("key"));
+      if (!prompt || prompt.length > 3000)
+        throw new PortalHttpError(
+          400,
+          "Describe la factura en hasta 3,000 caracteres.",
+        );
+      const now = Date.now();
+      const bucket = "invoice-ai:" + id;
+      const allowed =
+        await database()`INSERT INTO "rateLimit" (id,key,count,"lastRequest")
+        VALUES (${bucket},${bucket},1,${now})
+        ON CONFLICT(id) DO UPDATE SET
+        count=CASE WHEN "rateLimit"."lastRequest"<=${now - 60000} THEN 1 ELSE "rateLimit".count+1 END,
+        "lastRequest"=CASE WHEN "rateLimit"."lastRequest"<=${now - 60000} THEN ${now} ELSE "rateLimit"."lastRequest" END
+        WHERE "rateLimit".count<10 OR "rateLimit"."lastRequest"<=${now - 60000} RETURNING id`;
+      if (!allowed.length)
+        throw new PortalHttpError(
+          429,
+          "Espera un minuto antes de volver a intentarlo.",
+        );
+      const result = await extractInvoice(
+        prompt,
+        oidcToken,
+      ).catch((error: unknown) => {
+        if (error instanceof InvoiceAssistantError) throw error;
+        throw new PortalHttpError(
+          502,
+          "No se pudo interpretar la solicitud. Inténtalo de nuevo o usa el formulario manual.",
+        );
+      });
+      if (!result.invoice) throw new PortalHttpError(422, result.question);
+      const draft = await createInvoiceDraft(result.invoice, key, config, repo);
+      return ok({
+        ...draft,
+        canTransmit: config.submission.enabled,
+      });
+    }
     if (action === "draft") {
       const date = (s: string) => s.split("-").reverse().join("-");
-      return ok(
-        await createInvoiceDraft(
+      const draft = await createInvoiceDraft(
           {
             issueDate: date(field("date")),
             document: {
@@ -82,23 +128,25 @@ export async function POST(req: NextRequest) {
               rnc: field("rnc"),
               address: field("address") || undefined,
             },
-            items: form
-              .getAll("item")
-              .map((name, i) => ({
-                name,
-                kind: Number(form.getAll("kind")[i]),
-                billingIndicator: Number(form.getAll("tax")[i]),
-                quantity: form.getAll("qty")[i],
-                unitPrice: form.getAll("price")[i],
-              })),
+            items: form.getAll("item").map((name, i) => ({
+              name,
+              kind: Number(form.getAll("kind")[i]),
+              billingIndicator: Number(form.getAll("tax")[i]),
+              quantity: form.getAll("qty")[i],
+              unitPrice: form.getAll("price")[i],
+            })),
           },
           z.uuid().parse(field("key")),
           config,
           repo,
-        ),
-      );
+        );
+      return ok({ ...draft, canTransmit: config.submission.enabled });
     }
     const invoice = z.uuid().parse(field("invoice"));
+    if (action === "review") {
+      const draft = await reviewInvoiceDraft(invoice, config, repo);
+      return ok({ ...draft, canTransmit: config.submission.enabled });
+    }
     if (action === "status")
       return ok(await refreshInvoiceStatus(invoice, config, repo));
     if (action === "credit")
@@ -121,7 +169,7 @@ export async function POST(req: NextRequest) {
     }
     throw new PortalHttpError(400, "Acción desconocida.");
   } catch (error) {
-    if (error instanceof PortalHttpError)
+    if (error instanceof PortalHttpError || error instanceof InvoiceAssistantError)
       return Response.json({ error: error.message }, { status: error.status });
     if (error instanceof CertificateConfigurationError)
       return Response.json(
@@ -134,7 +182,15 @@ export async function POST(req: NextRequest) {
     if (error instanceof InvoiceServiceError)
       return Response.json(
         {
-          error: error.code + " " + error.issues.map((i) => i.path).join(", "),
+          error: error.code === "invalid_input"
+            ? "Revisa los datos del borrador: " + error.issues.map((i) => i.path).join(", ")
+            : error.code === "confirmation_expired" ? "La confirmación venció. Abre el borrador nuevamente."
+            : error.code === "future_issue_date" ? "La fecha de emisión es futura. Corrígela antes de transmitir."
+            : error.code === "sequence_unavailable" ? "No hay una secuencia fiscal disponible para este comprobante."
+            : error.code === "confirmation_required" ? "Confirma el borrador nuevamente antes de transmitir."
+            : error.code === "idempotency_conflict" ? "Esta solicitud ya creó un borrador. Revisa los comprobantes."
+            : error.code === "not_issuable" ? "El documento ya no está disponible para emisión. Consulta su estado."
+            : error.code + " " + error.issues.map((i) => i.path).join(", "),
         },
         { status: error.httpStatus },
       );

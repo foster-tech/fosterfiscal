@@ -60,6 +60,7 @@ export type DraftCreateResult =
 export interface InvoiceRepository {
   create(input: InvoiceDraftInsert): Promise<DraftCreateResult>;
   findById(id: string): Promise<InvoiceDraftRecord | null>;
+  renewDraftConfirmation(id: string, now: Date, expiresAt: Date): Promise<InvoiceDraftRecord | null>;
   reserveSequence(id: string): Promise<InvoiceDraftRecord>;
   updateAfterSubmission(
     id: string,

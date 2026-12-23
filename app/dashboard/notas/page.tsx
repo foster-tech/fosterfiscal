@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { Icon } from "@/components/icon";
 import { listPortalInvoices } from "@/lib/portal/repository";
 import { dop, shortDate, statusOf } from "@/lib/portal/presentation";
-import { requirePortalContext } from "@/lib/portal/session";
+import { canManagePortal, requirePortalContext } from "@/lib/portal/session";
 
 export const metadata: Metadata = { title: "Comprobantes fiscales" };
 
@@ -133,6 +133,12 @@ export default async function InvoicesPage({
                         </span>
                       </td>
                       <td>
+                        {canManagePortal(portal) && invoice.documentType === 31 && invoice.status === "draft" && !invoice.encf && (
+                          <details>
+                            <summary>Revisar borrador</summary>
+                            <FiscalForm action="review" label="Abrir revisión" environment={invoice.environment} invoice={invoice.id} />
+                          </details>
+                        )}
                         {invoice.encf && (
                           <details>
                             <summary>Opciones</summary>

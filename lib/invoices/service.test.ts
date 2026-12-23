@@ -12,8 +12,10 @@ import {
   createInvoiceDraft,
   InvoiceRuntimeConfig,
   InvoiceServiceError,
+  reviewInvoiceDraft,
   transmitInvoiceDraft,
 } from "./service";
+import { interpretCall } from "./assistant";
 
 const NOW = new Date("2026-12-04T16:00:00.000Z");
 
@@ -82,6 +84,17 @@ class MemoryInvoiceRepository implements InvoiceRepository {
 
   async findById(id: string): Promise<InvoiceDraftRecord | null> {
     return this.records.get(id) ?? null;
+  }
+
+  async renewDraftConfirmation(id: string, now: Date, expiresAt: Date): Promise<InvoiceDraftRecord | null> {
+    const record = this.records.get(id);
+    if (!record || record.status !== "draft" || record.encf || record.submissionId || record.documentType !== 31) return null;
+    if (record.confirmationExpiresAt <= now) {
+      const renewed = { ...record, confirmationExpiresAt: expiresAt };
+      this.records.set(id, renewed);
+      return renewed;
+    }
+    return record;
   }
 
   async reserveSequence(id: string): Promise<InvoiceDraftRecord> {
@@ -196,4 +209,36 @@ test("payload invalido retorna campos detalhados", async () => {
     (error: unknown) => error instanceof InvoiceServiceError &&
       error.code === "invalid_input" && error.issues.some((issue) => issue.path === "buyer"),
   );
+});
+test("assistente valida o RNC informado e cria apenas um rascunho", async () => {
+  const call = {type:"function_call", name:"preparar_factura",arguments:JSON.stringify({
+    legalName:"Cliente SRL",rnc:"000000000",address:"",issueDate:"01-01-2026",
+    dueDate:"",payment:"contado",incomeType:"01",amountsIncludeTax:false,
+    items:[{name:"Consultoría",kind:"servicio",tax:"18",quantity:"1",unitPrice:"50000"}]
+  })};
+  assert.ok(interpretCall([call],"sin RNC").question);
+  assert.throws(()=>interpretCall([{...call,name:"transmit_invoice"}],"000000000"));
+  const result=interpretCall([call],"Cliente SRL 000000000");
+  const repository = new MemoryInvoiceRepository();
+  const draft=await createInvoiceDraft(result.invoice,"assistant-test-01",config,repository,NOW);
+  assert.equal(draft.totals.total,"59000.00");
+  assert.equal(draft.encf,null);
+  assert.equal(draft.document.paymentType, 1);
+  assert.equal(draft.issueDate, "01-01-2026");
+  assert.equal(repository.reserveCalls, 0);
+  await assert.rejects(transmitInvoiceDraft(draft.id, { confirmation: "TRANSMITIR PARA DGII", confirmationToken: "invalid" }, config, repository, NOW), (error: unknown) => error instanceof InvoiceServiceError && error.code === "confirmation_required");
+  await assert.rejects(transmitInvoiceDraft(draft.id, { confirmation: "TRANSMITIR PARA DGII", confirmationToken: draft.confirmation.token }, config, repository, NOW), (error: unknown) => error instanceof InvoiceServiceError && error.code === "configuration");
+  assert.equal(repository.reserveCalls, 0);
+});
+
+test("reabre um rascunho expirado com nova confirmação sem reservar e-NCF", async () => {
+  const repository = new MemoryInvoiceRepository();
+  const draft = await createInvoiceDraft(input, "assistant-review-01", config, repository, NOW);
+  const later = new Date(NOW.getTime() + 31 * 60_000);
+  const review = await reviewInvoiceDraft(draft.id, config, repository, later);
+  assert.equal(review.id, draft.id);
+  assert.notEqual(review.confirmation.token, draft.confirmation.token);
+  assert.equal(review.encf, null);
+  assert.equal(repository.reserveCalls, 0);
+  await assert.rejects(reviewInvoiceDraft(draft.id, { ...config, environment: "ecf" }, repository, later), (error: unknown) => error instanceof InvoiceServiceError && error.code === "not_found");
 });

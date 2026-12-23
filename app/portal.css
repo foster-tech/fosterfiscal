@@ -46,4 +46,27 @@
 .fiscal-form p,.fiscal-guide p {margin:10px 0;font-size:14px;overflow-wrap:anywhere}
 .fiscal-guide {padding:22px;margin:16px 0;overflow-wrap:anywhere}
 .fiscal-guide a {text-decoration:underline}
+.invoice-assistant{margin:20px 0}
+.invoice-assistant .fiscal-form{padding:18px 22px;color:var(--muted)}
+.invoice-assistant .card-head h2{display:flex;align-items:center;gap:8px;font-size:16px}
+.invoice-assistant .card-head h2 svg{width:18px;height:18px;color:var(--green)}
+.invoice-assistant .card-head p,.invoice-assistant .card-head>a{font-size:12px}
+.invoice-assistant textarea{resize:vertical;line-height:1.5;min-height:100px}
+.invoice-assistant .assistant-environment{max-width:280px}
+.invoice-assistant .button{justify-self:start}
+.draft-review{padding:16px;background:#f2faf6;color:var(--ink);border:1px solid var(--line-soft);border-radius:10px;line-height:1.5;overflow-wrap:anywhere}
+.draft-review-heading{display:block;color:var(--green);font-size:13px;letter-spacing:.025em}
+.draft-items{display:grid;border-block:1px solid var(--line-soft);margin:12px 0}
+.draft-items>div{padding:9px 0;display:grid;gap:2px;font-size:13px}
+.draft-items>div+div{border-top:1px solid var(--line-soft)}
+.draft-items span{color:var(--muted)}
+.draft-totals{display:grid;gap:6px;margin:12px 0;font-size:13px}
+.draft-totals>div{display:flex;justify-content:space-between;gap:12px}
+.draft-totals dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.draft-grand-total{border-top:1px solid var(--line-soft);padding-top:9px;font-size:17px;font-weight:700}
+.draft-confirmation{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:14px 0}
+.draft-confirmation input{flex-shrink:0;margin-top:3px;accent-color:var(--green)}
+.draft-blocked{color:#805b12;background:#fff6df;padding:10px;border-radius:7px}
+.draft-blocked a{text-decoration:underline}
+.fiscal-form .button:disabled{opacity:.55;cursor:not-allowed}
 .fiscal-guide li {margin:14px 20px}

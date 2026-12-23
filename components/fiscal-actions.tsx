@@ -2,13 +2,28 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { dop, shortDate, statusOf } from "@/lib/portal/presentation";
 type Draft = {
+  issueDate?: string;
+  document?: {
+    paymentDueDate?: string;
+    paymentType: number;
+    amountsIncludeTax: boolean;
+    incomeType: string;
+  };
   id: string;
   environment: string;
-  buyer: { legalName: string; rnc: string };
-  items: { name: string; quantity: string; unitPrice: string }[];
-  totals: { total: string; itbis: string };
-  confirmation: { token: string };
+  canTransmit?: boolean;
+  buyer: { legalName: string; rnc: string; address?: string };
+  items: {
+    name: string;
+    quantity: string;
+    unitPrice: string;
+    billingIndicator: number;
+    kind: number;
+  }[];
+  totals: { taxableAmount: string; exemptAmount: string; total: string; itbis: string };
+  confirmation: { token: string; expiresAt?: string };
 };
 export function FiscalForm({
   action,
@@ -31,11 +46,14 @@ export function FiscalForm({
   const [draft, setDraft] = useState<Draft>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const submitting = useRef(false);
   const key = useRef("");
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current || (draft && (!confirmed || draft.canTransmit === false))) return;
     const form = event.currentTarget;
-    const data = new FormData(form);
+    const data = draft ? new FormData() : new FormData(form);
     const operation = draft ? "send" : action;
     if (
       ["enable", "disable", "install"].includes(operation) &&
@@ -55,6 +73,7 @@ export function FiscalForm({
       data.set("token", draft.confirmation.token);
       data.set("confirmation", "TRANSMITIR PARA DGII");
     }
+    submitting.current = true;
     setBusy(true);
     setMessage("");
     try {
@@ -67,19 +86,21 @@ export function FiscalForm({
         setMessage(result.error);
         return;
       }
-      if (result.confirmation) {
+      if (result.confirmation && result.status === "draft") {
         setDraft(result);
+        setConfirmed(false);
         return;
       }
       setMessage(
         result.status
-          ? [result.encf, result.status].join(" · ")
+          ? [result.encf, statusOf(result.status).label].filter(Boolean).join(" · ")
           : ["verify", "certify"].includes(operation)
             ? "Autenticación confirmada por la DGII."
             : "Configuración actualizada.",
       );
       if (operation === "send") {
         setDraft(undefined);
+        setConfirmed(false);
         form.reset();
         key.current = "";
       }
@@ -87,6 +108,7 @@ export function FiscalForm({
     } catch {
       setMessage("Sin respuesta. Consulta el estado antes de volver a enviar.");
     } finally {
+      submitting.current = false;
       setBusy(false);
       if (operation === "install") form.reset();
     }
@@ -96,42 +118,66 @@ export function FiscalForm({
       onSubmit={submit}
       className="fiscal-form"
       onChange={() => {
-        if (!busy) key.current = "";
+        if (!busy && !draft) key.current = "";
       }}
     >
       <fieldset disabled={busy || !!draft}>{children}</fieldset>
       {draft && (
-        <section>
-          <strong>
+        <section className="draft-review" aria-label="Revisión del borrador">
+          <strong className="draft-review-heading">
             {draft.environment === "ecf" ? "PRODUCCIÓN" : "PRUEBAS"} ·{" "}
             {action === "credit" ? "Anulación total E34" : "Factura E31"}
           </strong>
           <p>
-            {draft.buyer.legalName} · RNC {draft.buyer.rnc}
+            <strong>{draft.buyer.legalName}</strong> · RNC {draft.buyer.rnc}
+            {draft.buyer.address && <><br />{draft.buyer.address}</>}
           </p>
-          {draft.items.map((item, i) => (
-            <p key={i}>
-              {item.name} · {item.quantity} × RD$ {item.unitPrice}
+          {draft.document && (
+            <p>
+              Emisión {draft.issueDate && shortDate(draft.issueDate)} · Ingreso {draft.document.incomeType} ·{" "}
+              {draft.document.paymentType === 2 && draft.document.paymentDueDate
+                ? "Crédito hasta " + shortDate(draft.document.paymentDueDate)
+                : "Contado"}{" "}
+              · Precios {draft.document.amountsIncludeTax ? "con" : "sin"} ITBIS
             </p>
-          ))}
-          <p>ITBIS RD$ {draft.totals.itbis}</p>
-          <strong>Total RD$ {draft.totals.total}</strong>
-          <p>Confirma en los próximos 30 minutos.</p>
+          )}
+          <div className="draft-items">
+            {draft.items.map((item, i) => (
+              <div key={i}><strong>{item.name}</strong><span>{item.kind === 1 ? "Bien" : "Servicio"} · {item.quantity} × {dop(item.unitPrice)} · ITBIS { ["", "18%", "16%", "0%", "Exento"][item.billingIndicator]}</span></div>
+            ))}
+          </div>
+          <dl className="draft-totals">
+            <div><dt>Base gravada</dt><dd>{dop(draft.totals.taxableAmount)}</dd></div>
+            <div><dt>Monto exento</dt><dd>{dop(draft.totals.exemptAmount)}</dd></div>
+            <div><dt>ITBIS</dt><dd>{dop(draft.totals.itbis)}</dd></div>
+            <div className="draft-grand-total"><dt>Total</dt><dd>{dop(draft.totals.total)}</dd></div>
+          </dl>
+          <p>El borrador está guardado. Confirma en los próximos 30 minutos para emitirlo.</p>
+          {draft.canTransmit === false ? (
+            <p className="draft-blocked" role="status">La transmisión está pendiente de activación en este entorno. Puedes volver a revisar el borrador desde <Link href="/dashboard/notas">Comprobantes fiscales</Link>. <Link href="/dashboard/configuracoes/certificado">Ver configuración fiscal</Link>.</p>
+          ) : (
+            <label className="draft-confirmation">
+              <input type="checkbox" checked={confirmed} disabled={busy} onChange={(e) => setConfirmed(e.target.checked)} required />
+              Confirmo los datos, los importes y el envío a la DGII en el entorno indicado.
+            </label>
+          )}
           <button
             className="button ghost"
             type="button"
             disabled={busy}
             onClick={() => {
               setDraft(undefined);
+              setConfirmed(false);
               key.current = "";
               setMessage("");
+              router.refresh();
             }}
           >
-            Volver
+            {action === "review" ? "Cerrar revisión" : "Volver a editar"}
           </button>
         </section>
       )}
-      <button className="button primary" disabled={busy}>
+      <button className="button primary" disabled={busy || Boolean(draft && (!confirmed || draft.canTransmit === false))}>
         {busy
           ? "Procesando…"
           : draft
@@ -139,9 +185,9 @@ export function FiscalForm({
             : label}
       </button>
       {message && (
-        <p role="status">
+        <p role="status" aria-live="polite">
           {message}{" "}
-          {["draft", "credit", "status"].includes(action) && (
+          {["draft", "assistant", "review", "credit", "status"].includes(action) && (
             <Link href="/dashboard/notas">Ver comprobantes</Link>
           )}
         </p>

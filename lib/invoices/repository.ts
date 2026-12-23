@@ -122,6 +122,18 @@ export class PostgresInvoiceRepository implements InvoiceRepository {
     return rows[0] ? record(rows[0]) : null;
   }
 
+  async renewDraftConfirmation(id: string, now: Date, expiresAt: Date): Promise<InvoiceDraftRecord | null> {
+    const rows = await database()<DraftRow[]>`
+      UPDATE invoice_drafts
+      SET confirmation_expires_at = CASE WHEN confirmation_expires_at <= ${now}
+        THEN ${expiresAt} ELSE confirmation_expires_at END, updated_at = NOW()
+      WHERE id = ${id} AND tenant_id = ${this.tenantId}
+        AND status = 'draft' AND encf IS NULL AND submission_id IS NULL AND document_type = 31
+      RETURNING *
+    `;
+    return rows[0] ? record(rows[0]) : null;
+  }
+
   async reserveSequence(id: string): Promise<InvoiceDraftRecord> {
     return database().begin(async (tx) => {
       const drafts = await tx<DraftRow[]>`

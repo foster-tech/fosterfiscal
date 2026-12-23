@@ -204,6 +204,8 @@ function publicDraft(record: InvoiceDraftRecord) {
     submissionId: record.submissionId,
     buyer: record.payload.buyer,
     items: record.payload.items,
+    issueDate: record.payload.issueDate,
+    document: record.payload.document,
     totals: {
       taxableAmount: record.totals.taxableAmount,
       exemptAmount: record.totals.exemptAmount,
@@ -213,6 +215,32 @@ function publicDraft(record: InvoiceDraftRecord) {
     diagnostic: record.diagnostic,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+export async function reviewInvoiceDraft(
+  id: string,
+  config: InvoiceRuntimeConfig,
+  repository: InvoiceRepository,
+  now = new Date(),
+) {
+  const draft = await repository.findById(id);
+  if (!draft || draft.tenantId !== config.tenantId || draft.environment !== config.environment
+    || draft.issuerRnc !== config.issuer.rnc) {
+    throw new InvoiceServiceError("not_found", "Rascunho nao encontrado", 404);
+  }
+  const record = await repository.renewDraftConfirmation(
+    id, now, new Date(now.getTime() + config.confirmationTtlMinutes * 60_000),
+  );
+  if (!record) throw new InvoiceServiceError("not_issuable", "O rascunho nao pode ser emitido neste estado", 409);
+  return {
+    ...publicDraft(record),
+    confirmation: {
+      required: true,
+      prompt: `Confirma ${CONFIRMATION_TEXT}?`,
+      token: confirmationToken(record, config.confirmationSecret),
+      expiresAt: record.confirmationExpiresAt.toISOString(),
+    },
   };
 }
 

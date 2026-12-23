@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FiscalForm } from "@/components/fiscal-actions";
 
 import { Icon } from "@/components/icon";
 import { getPortalDashboard } from "@/lib/portal/repository";
 import { dop, shortDate, statusOf } from "@/lib/portal/presentation";
-import { requirePortalContext } from "@/lib/portal/session";
+import { canManagePortal, requirePortalContext } from "@/lib/portal/session";
 
 export const metadata: Metadata = { title: "Resumen" };
 
@@ -21,6 +22,17 @@ export default async function DashboardPage() {
       <article className="stat-card"><div><span className="amber"><Icon name="code" /></span><small>e-NCF disponibles</small></div><strong>{dashboard.fiscal.availableNumbers.toLocaleString("es-DO")}</strong><p>{dashboard.fiscal.activeSequences} rangos activos</p></article>
       <article className="stat-card"><div><span className={dashboard.totals.rejected ? "red" : "green"}><Icon name={dashboard.totals.rejected ? "x" : "shield"} /></span><small>Documentos con errores</small></div><strong>{dashboard.totals.rejected}</strong><p>{dashboard.totals.rejected ? "Requieren tu atención" : "No hay pendientes críticos"}</p></article>
     </section>
+    {canManagePortal(portal) && <section className="content-card invoice-assistant">
+      <div className="card-head"><div><h2><Icon name="spark" /> Crear factura con IA</h2><p>Describe la operación, revisa el borrador y confirma la emisión.</p></div>
+        <Link href="/dashboard/notas/nueva">Formulario manual</Link></div>
+      <FiscalForm action="assistant" label="Preparar borrador">
+        <label className="field">Describe tu factura
+          <textarea name="prompt" rows={4} required maxLength={3000} placeholder="Factura a Empresa Ejemplo SRL, RNC 000000000, por consultoría de RD$ 50,000 más 18% de ITBIS, a crédito a 30 días."/>
+        </label>
+        <label className="field assistant-environment">Entorno fiscal<select name="environment"><option value="testecf">Pruebas</option><option value="ecf">Producción DGII</option></select></label>
+        <small>Escribe en español o portugués. El texto se procesa con IA. Evita incluir contraseñas o certificados.</small>
+      </FiscalForm>
+    </section>}
     <section className="dashboard-columns">
       <div className="content-card recent-card"><div className="card-head"><div><h2>Documentos recientes</h2><p>Últimos comprobantes creados en este entorno</p></div><Link href="/dashboard/notas">Ver todos<Icon name="arrow" /></Link></div>
         {dashboard.recent.length ? <div className="table-scroll"><table className="data-table compact-table"><thead><tr><th>Cliente</th><th>Documento</th><th>Emisión</th><th>Total</th><th>Estado</th></tr></thead><tbody>{dashboard.recent.map((invoice) => { const state = statusOf(invoice.status); return <tr key={invoice.id}><td><div className="table-primary"><span className="client-avatar">{invoice.buyerName.slice(0, 2).toUpperCase()}</span><span><strong>{invoice.buyerName}</strong><small>RNC {invoice.buyerRnc}</small></span></div></td><td><code>{invoice.encf ?? "Aún no emitido"}</code></td><td>{shortDate(invoice.issueDate)}</td><td><strong>{dop(invoice.total)}</strong></td><td><span className={`status-pill ${state.tone}`}>{state.label}</span></td></tr>; })}</tbody></table></div> : <div className="empty-state small"><span><Icon name="document" /></span><h3>Todavía no hay comprobantes</h3><p>Los documentos creados por la API o por tu agente aparecerán aquí.</p></div>}

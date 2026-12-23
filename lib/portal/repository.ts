@@ -10,6 +10,7 @@ import { hashFiscalApiToken } from "@/lib/tenants/repository";
 export type PortalInvoice = {
   id: string;
   environment: SubmissionEnvironment;
+  documentType: 31 | 34;
   encf: string | null;
   status: string;
   buyerName: string;
@@ -93,6 +94,7 @@ type FiscalStatusRow = {
 type InvoiceRow = {
   id: string;
   environment: SubmissionEnvironment;
+  document_type: 31 | 34;
   encf: string | null;
   status: string;
   buyer_name: string | null;
@@ -118,6 +120,7 @@ function invoiceFromRow(row: InvoiceRow): PortalInvoice {
   return {
     id: row.id,
     environment: row.environment,
+    documentType: row.document_type,
     encf: row.encf,
     status: row.status,
     buyerName: row.buyer_name ?? "Cliente no informado",
@@ -235,7 +238,7 @@ export async function getPortalDashboard(tenantId: string): Promise<PortalDashbo
     `,
     sql<InvoiceRow[]>`
       SELECT
-        id, environment, encf, status,
+        id, environment, document_type, encf, status,
         payload #>> '{buyer,legalName}' AS buyer_name,
         payload #>> '{buyer,rnc}' AS buyer_rnc,
         totals->>'total' AS total,
@@ -277,7 +280,7 @@ export async function getPortalDashboard(tenantId: string): Promise<PortalDashbo
 export async function listPortalInvoices(tenantId: string): Promise<PortalInvoice[]> {
   const rows = await database()<InvoiceRow[]>`
     SELECT
-      id, environment, encf, status,
+      id, environment, document_type, encf, status,
       payload #>> '{buyer,legalName}' AS buyer_name,
       payload #>> '{buyer,rnc}' AS buyer_rnc,
       totals->>'total' AS total,

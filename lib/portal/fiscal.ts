@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes, X509Certificate } from "node:crypto";
+import { createHmac, randomBytes, X509Certificate } from "node:crypto";
 import { database } from "@/lib/database";
 import {
   encryptTenantSecrets,
@@ -75,23 +75,33 @@ export async function install(
 export async function fiscalConfig(
   id: string,
   environment: Env,
+  allowDraftWithoutCertificate = false,
 ): Promise<InvoiceRuntimeConfig> {
   const [row] =
     await database()`SELECT t.*,e.submission_enabled,s.secret_ciphertext,s.secret_iv,s.secret_auth_tag
     FROM fiscal_tenants t JOIN fiscal_tenant_environments e ON e.tenant_id=t.id
-    JOIN fiscal_tenant_secrets s USING(tenant_id,environment)
+    LEFT JOIN fiscal_tenant_secrets s ON s.tenant_id=e.tenant_id AND s.environment=e.environment
     WHERE t.id=${id} AND e.environment=${environment} AND t.active AND e.active`;
   if (!row)
+    throw new PortalHttpError(409, "El entorno fiscal no está disponible.");
+  const hasCertificate = Boolean(row.secret_ciphertext);
+  if (!hasCertificate && !allowDraftWithoutCertificate)
     throw new PortalHttpError(409, "Configura el certificado en este entorno.");
-  const { confirmationSecret, ...credentials } = decryptTenantSecrets(
-    {
-      ciphertext: row.secret_ciphertext,
-      iv: row.secret_iv,
-      authTag: row.secret_auth_tag,
-    },
-    id,
-    environment,
-  );
+  const draftSecret = process.env.BETTER_AUTH_SECRET?.trim() || process.env.FISCAL_TENANT_MASTER_KEY_BASE64?.trim();
+  if (!hasCertificate && !draftSecret)
+    throw new PortalHttpError(503, "La configuración del portal está incompleta.");
+  const { confirmationSecret, ...credentials } = hasCertificate
+    ? decryptTenantSecrets(
+        { ciphertext: row.secret_ciphertext, iv: row.secret_iv, authTag: row.secret_auth_tag },
+        id,
+        environment,
+      )
+    : {
+        confirmationSecret: createHmac("sha256", draftSecret!).update(`portal-draft:${id}:${environment}`).digest("base64url"),
+        p12Base64: "",
+        certificatePassword: "",
+        storageEncryptionKeyBase64: "",
+      };
   return {
     tenantId: id,
     environment,
@@ -106,7 +116,7 @@ export async function fiscalConfig(
     submission: {
       ...credentials,
       environment,
-      enabled: row.submission_enabled,
+      enabled: hasCertificate && row.submission_enabled === true,
     },
   };
 }
