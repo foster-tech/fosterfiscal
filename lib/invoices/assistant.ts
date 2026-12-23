@@ -102,7 +102,7 @@ export async function extractInvoice(prompt: string, oidcToken?: string | null) 
   if (!apiKey) throw new InvoiceAssistantError(503, "El administrador debe configurar el servicio de IA.");
   const endpoint = directKey ? "https://api.openai.com/v1/responses" : "https://ai-gateway.vercel.sh/v1/responses";
   const model = directKey ? (process.env.OPENAI_MODEL?.trim() || "gpt-5.4-mini")
-    : (process.env.AI_GATEWAY_MODEL?.trim() || "openai/gpt-5.4-mini");
+    : (process.env.AI_GATEWAY_MODEL?.trim() || "openai/gpt-5-mini");
   const today = new Date(Date.now() - 14400000).toISOString().slice(0, 10).split("-").reverse().join("-");
   const response = await fetch(endpoint, {
     method: "POST",
@@ -134,6 +134,7 @@ export async function extractInvoice(prompt: string, oidcToken?: string | null) 
     console.warn("Invoice assistant provider response", { status: response.status });
     if (response.status === 402) throw new InvoiceAssistantError(503, "El servicio de IA alcanzó su límite de crédito. Contacta al administrador.");
     if (response.status === 429) throw new InvoiceAssistantError(429, "El servicio de IA está ocupado. Inténtalo en un momento.");
+    if (response.status === 403 && !directKey) throw new InvoiceAssistantError(503, "El servicio de IA necesita autorización de la cuenta de Vercel. Si usas créditos gratuitos, verifica el método de pago en AI Gateway.");
     if ([401, 403].includes(response.status)) throw new InvoiceAssistantError(503, "El servicio de IA necesita autorización de la cuenta. Contacta al administrador.");
     throw new InvoiceAssistantError(502, "No se pudo interpretar la solicitud. Inténtalo de nuevo o usa el formulario manual.");
   }

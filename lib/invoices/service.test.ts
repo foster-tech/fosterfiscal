@@ -15,7 +15,7 @@ import {
   reviewInvoiceDraft,
   transmitInvoiceDraft,
 } from "./service";
-import { interpretCall } from "./assistant";
+import { extractInvoice, interpretCall } from "./assistant";
 
 const NOW = new Date("2026-12-04T16:00:00.000Z");
 
@@ -241,4 +241,28 @@ test("reabre um rascunho expirado com nova confirmação sem reservar e-NCF", as
   assert.equal(review.encf, null);
   assert.equal(repository.reserveCalls, 0);
   await assert.rejects(reviewInvoiceDraft(draft.id, { ...config, environment: "ecf" }, repository, later), (error: unknown) => error instanceof InvoiceServiceError && error.code === "not_found");
+});
+
+test("o assistente usa GPT-5 mini por padrão no AI Gateway", async (t) => {
+  const variables = ["OPENAI_API_KEY", "AI_GATEWAY_API_KEY", "AI_GATEWAY_MODEL"] as const;
+  const previous = variables.map((name) => [name, process.env[name]] as const);
+  t.after(() => {
+    for (const [name, value] of previous) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.AI_GATEWAY_MODEL;
+  process.env.AI_GATEWAY_API_KEY = "test-gateway-key";
+  const fetch = t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+    assert.equal(url, "https://ai-gateway.vercel.sh/v1/responses");
+    const body = JSON.parse(String(options.body));
+    assert.equal(body.model, "openai/gpt-5-mini");
+    assert.deepEqual(body.tools.map((tool: { name: string }) => tool.name), ["preparar_factura", "preguntar"]);
+    return Response.json({ status: "completed", output: [{ type: "function_call", name: "preguntar", arguments: JSON.stringify({ question: "Indica el RNC." }) }] });
+  });
+  const result = await extractInvoice("Necesito una factura sin RNC.");
+  assert.equal(result.question, "Indica el RNC.");
+  assert.equal(fetch.mock.callCount(), 1);
 });
