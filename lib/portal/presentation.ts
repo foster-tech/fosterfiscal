@@ -21,5 +21,20 @@ export function dop(value: string | number): string {
 }
 
 export function shortDate(value: string | Date): string {
-  return new Intl.DateTimeFormat("es-DO", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value));
+  let date: Date;
+  if (typeof value === "string") {
+    const fiscalDate = /^(\d{2})-(\d{2})-(\d{4})$/.exec(value.trim());
+    const isoDate = fiscalDate
+      ? `${fiscalDate[3]}-${fiscalDate[2]}-${fiscalDate[1]}`
+      : value.trim();
+    date = new Date(isoDate);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(isoDate)
+      && (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate)) {
+      return "—";
+    }
+  } else {
+    date = value;
+  }
+  if (!Number.isFinite(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("es-DO", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
 }
