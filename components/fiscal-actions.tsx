@@ -195,7 +195,9 @@ export function FiscalForm({
     </form>
   );
 }
-export function NewInvoice({ today }: { today: string }) {
+type Customer = Pick<import("@/lib/gestion/store").Client,"id"|"rnc"|"name"|"address">;
+type Article = import("@/lib/gestion/store").Product;
+export function NewInvoice({ today,clients=[],catalog=[] }: { today: string; clients?:Customer[];catalog?:Article[] }) {
   const [count, setCount] = useState(1);
   const [credit, setCredit] = useState(false);
   return (
@@ -217,6 +219,19 @@ export function NewInvoice({ today }: { today: string }) {
             max={today}
             required
           />
+        </label>
+        <label className="field">
+          Cliente guardado
+          <select onChange={e=>{
+            const customer=clients.find(c=>c.id===e.target.value);
+            const form=e.target.form!;
+            for(const field of ["name","rnc","address"] as const) {
+              (form.elements.namedItem(field) as HTMLInputElement).value=customer?.[field]??"";
+            }
+          }}>
+            <option value="">Escribir datos manualmente</option>
+            {clients.map(c=><option key={c.id} value={c.id}>{c.name} · {c.rnc}</option>)}
+          </select>
         </label>
         <label className="field">
           Razón social del cliente
@@ -257,6 +272,20 @@ export function NewInvoice({ today }: { today: string }) {
       </div>
       {Array.from({ length: count }, (_, i) => (
         <div className="form-grid two" key={i}>
+          <label className="field span-two">Catálogo
+            <select name="catalog" onChange={e=>{
+              const product=catalog.find(p=>p.id===e.target.value);
+              const row=e.target.closest(".form-grid")!;
+              const fields={item:product?.name??"",price:product?.price??"",kind:product?.kind??2,tax:product?.tax??1};
+              for(const [key,value] of Object.entries(fields)) {
+                row.querySelector<HTMLInputElement|HTMLSelectElement>('[name="'+key+'"]')!.value=String(value)
+              }
+            }}>
+              <option value="">Concepto libre · sin movimiento de inventario</option>
+              {catalog.map(p=><option key={p.id} value={p.id}>{p.sku} · {p.name} · {p.kind===1?p.available+" disponibles":"Servicio"}</option>)}
+            </select>
+            <small>Solo los productos seleccionados descuentan existencias en producción. Las pruebas y los borradores no afectan el saldo.</small>
+          </label>
           <label className="field">
             Concepto {i + 1}
             <input name="item" required />

@@ -2,6 +2,7 @@ import type { CalculatedTotals, Ecf31Input } from "@/lib/dgii/ecf/prepare";
 import type { JsonObject, SubmissionEnvironment, SubmissionStatus } from "@/lib/dgii/ecf/submission-types";
 
 export type InvoiceDraftPayload = {
+  stockLines?: {product: string; qty: string}[];
   documentType: 31 | 34;
   credit?: { encf:string; date:string; reason:string };
   document: Pick<

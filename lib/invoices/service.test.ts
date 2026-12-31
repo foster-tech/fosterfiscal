@@ -266,3 +266,15 @@ test("o assistente usa GPT-5 mini por padrão no AI Gateway", async (t) => {
   assert.equal(result.question, "Indica el RNC.");
   assert.equal(fetch.mock.callCount(), 1);
 });
+
+test("stock links exist only on explicit production product lines", async () => {
+ const items=[{...input.items[0],kind:1},input.items[0]];
+ const ref="1d79be44-4862-40d4-b7cd-aabf29db9a11";
+ for(const environment of ["testecf","ecf"] as const){
+ const repo=new MemoryInvoiceRepository();
+ const draft=await createInvoiceDraft({...input,items},"stock-catalog-case-001",{...config,environment},repo,NOW,[ref,ref]);
+ const lines=repo.records.get(draft.id)?.payload.stockLines;
+ if(environment==="testecf")assert.equal(lines,undefined);
+ else{assert.equal(lines?.length,1);assert.equal(lines?.[0].product,ref);assert.equal(Number(lines?.[0].qty),2)}
+ }
+});
