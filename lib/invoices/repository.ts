@@ -1,3 +1,4 @@
+import { checkStock } from "@/lib/gestion/store";
 import { database } from "@/lib/database";
 import type { JsonObject, SubmissionEnvironment } from "@/lib/dgii/ecf/submission-types";
 import type {
@@ -143,6 +144,10 @@ export class PostgresInvoiceRepository implements InvoiceRepository {
       `;
       const draft = drafts[0];
       if (!draft) throw new Error("invoice_not_found");
+      if (draft.environment === "ecf" && draft.document_type === 31 &&
+          (draft.status === "draft" || draft.status === "issue_failed") && draft.payload.stockLines?.length) {
+        await checkStock(tx, this.tenantId, draft.payload.stockLines);
+      }
       if (draft.encf && draft.status === 'issue_failed' && !draft.submission_id) {
         const rows = await tx<DraftRow[]>`
           UPDATE invoice_drafts SET status = 'issuing', updated_at = NOW()

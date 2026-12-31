@@ -250,9 +250,16 @@ export async function createInvoiceDraft(
   config: InvoiceRuntimeConfig,
   repository: InvoiceRepository,
   now = new Date(),
+  productIds?: (string | null)[],
 ) {
   const idempotencyKey = validateIdempotencyKey(idempotencyHeader);
   const parsed = parseInvoiceDraft(raw, config, now);
+  if (config.environment === "ecf" && productIds?.some(Boolean)) {
+    parsed.payload.stockLines = parsed.payload.items.flatMap((item, index) => {
+      const product = productIds[index];
+      return product && item.kind === 1 ? [{product, qty: String(item.quantity)}] : [];
+    });
+  }
   const result = await repository.create({
     id: randomUUID(),
     tenantId: config.tenantId,

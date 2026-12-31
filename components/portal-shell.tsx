@@ -11,6 +11,9 @@ import { Icon, type IconName } from "./icon";
 const navigation: Array<{ href: string; label: string; icon: IconName; exact?: boolean }> = [
   { href: "/dashboard", label: "Inicio", icon: "dashboard", exact: true },
   { href: "/dashboard/notas", label: "Facturación", icon: "document" },
+  { href: "/dashboard/clientes", label: "Clientes", icon: "user" },
+  { href: "/dashboard/inventario", label: "Inventario", icon: "box" },
+  { href: "/dashboard/reportes", label: "Reportes", icon: "layers" },
 ];
 
 const settings: Array<{ href: string; label: string; icon: IconName }> = [

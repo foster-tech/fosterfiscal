@@ -1,3 +1,4 @@
+import {items,Validation} from "@/lib/gestion/store";
 import { NextRequest } from "next/server";
 import { extractInvoice, invoiceAssistantConfigured, InvoiceAssistantError } from "@/lib/invoices/assistant";
 import { createCredit } from "@/lib/invoices/service";
@@ -112,6 +113,19 @@ export async function POST(req: NextRequest) {
       });
     }
     if (action === "draft") {
+      const picks = form.getAll("catalog");
+      const productIds: (string|null)[] = [];
+      if (picks.some(Boolean)) {
+        if (picks.length !== form.getAll("item").length) throw new Validation("Revisa las líneas del catálogo.");
+        const products = new Map((await items(id)).map(p => [p.id, p]));
+        for (const [i, pick] of picks.entries()) {
+          const product = products.get(String(pick));
+          if (pick && (!product || product.name !== form.getAll("item")[i] || product.kind !== Number(form.getAll("kind")[i]))) {
+            throw new Validation("Vuelve a seleccionar el artículo o usa un concepto libre.");
+          }
+          productIds.push(product?.kind === 1 ? product.id : null);
+        }
+      }
       const date = (s: string) => s.split("-").reverse().join("-");
       const draft = await createInvoiceDraft(
           {
@@ -139,6 +153,8 @@ export async function POST(req: NextRequest) {
           z.uuid().parse(field("key")),
           config,
           repo,
+          new Date(),
+          productIds,
         );
       return ok({ ...draft, canTransmit: config.submission.enabled });
     }
@@ -169,6 +185,7 @@ export async function POST(req: NextRequest) {
     }
     throw new PortalHttpError(400, "Acción desconocida.");
   } catch (error) {
+    if (error instanceof Validation) return Response.json({ error: error.message }, { status: 409 });
     if (error instanceof PortalHttpError || error instanceof InvoiceAssistantError)
       return Response.json({ error: error.message }, { status: error.status });
     if (error instanceof CertificateConfigurationError)
