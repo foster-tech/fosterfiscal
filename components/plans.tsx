@@ -1,3 +1,4 @@
+import { mode } from "@/lib/billing/azul";
 import Link from "next/link";
 import { Icon } from "./icon";
 
@@ -90,6 +91,7 @@ function PlanArt({ count }: { count: number }) {
 }
 
 export function Plans() {
+  const required = Boolean(mode());
   return (
     <section
       id="precios"
@@ -122,7 +124,11 @@ export function Plans() {
               <Icon name="check" />
               {plan.limit}
             </strong>
-            <p>{plan.detail}</p>
+            <p>
+              {plan.name === "Gratis" && required
+                ? "Tarjeta obligatoria. No se te cobrará por emitir hasta 5 facturas al mes. Premium requiere tu autorización."
+                : plan.detail}
+            </p>
             {plan.href.startsWith("/") ? (
               <Link className="button" href={plan.href}>
                 {plan.action}
