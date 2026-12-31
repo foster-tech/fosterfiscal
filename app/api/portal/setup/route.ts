@@ -1,3 +1,4 @@
+import { needsCard } from "@/lib/billing/cards";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -22,6 +23,9 @@ export async function POST(request: NextRequest) {
     const { session, portal } = await getPortalContext(request.headers);
     if (!session) throw new PortalHttpError(401, "Inicia sesión para continuar.");
     if (portal) return Response.json({ tenantId: portal.tenant.id, existing: true });
+    if (await needsCard(session.user.id)) {
+      throw new PortalHttpError(403, "Registra tu tarjeta antes de activar la empresa.");
+    }
     const parsed = setupSchema.safeParse(await request.json());
     if (!parsed.success) {
       return Response.json({ error: "Revisa los datos fiscales de la empresa.", issues: parsed.error.issues }, { status: 400 });
