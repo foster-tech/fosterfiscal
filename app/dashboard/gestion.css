@@ -246,3 +246,126 @@
     display: block !important;
   }
 }
+.fs-book .fs-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(188px, 100%), 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.fs-figures > div {
+  display: grid;
+  gap: 5px;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 16px;
+  border-radius: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fs-figures span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.fs-figures strong {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.fs-book > .fs-figures > div:first-child {
+  background: var(--ink);
+  color: white;
+}
+.fs-book > .fs-figures > div:first-child span {
+  color: var(--lime);
+}
+.fs-book details,
+.fs-voucher details {
+  margin: 16px 0;
+  padding: 16px 20px;
+}
+.fs-book summary,
+.fs-voucher summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.fs-voucher summary {
+  margin-bottom: 10px;
+}
+.fs-voucher details {
+  background: #f7f4ff;
+  border-radius: 12px;
+}
+.fs-dialog.fs-voucher {
+  width: min(750px, 94vw);
+  max-height: 91dvh;
+  overflow: auto;
+}
+.fs-voucher h3 {
+  margin: 18px 0;
+  color: var(--accent-dark);
+  font-size: 16px;
+}
+.fs-voucher .form-grid.two {
+  gap: 12px;
+}
+.fs-voucher .field {
+  min-width: 0;
+}
+.fs-voucher select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.fs-book .fs-table td {
+  padding: 12px;
+}
+@media (max-width: 650px) {
+  .fs-book .fs-figures {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fs-figures strong {
+    font-size: 17px;
+  }
+  .fs-figures > div {
+    padding: 10px;
+  }
+}
+@media screen and (max-width: 760px) {
+  .fs-book .fs-table table,
+  .fs-book .fs-table tbody,
+  .fs-book .fs-table tr {
+    display: block;
+    min-width: 0;
+  }
+  .fs-book .fs-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .fs-book .fs-table tr {
+    padding: 10px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .fs-book .fs-table td {
+    display: grid;
+    grid-template-columns: 34% 1fr;
+    gap: 0 8px;
+    padding: 4px 0;
+    border: none;
+    max-width: none;
+    text-align: right;
+    min-width: 0;
+  }
+  .fs-book .fs-table td::before {
+    content: attr(data-label);
+    text-align: left;
+    color: var(--muted);
+  }
+  .fs-book .fs-table small {
+    grid-column: 2;
+  }
+  .fs-book .fs-table .fs-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}

@@ -155,7 +155,7 @@ export function Worksheet({
       </header>
       <div className="fs-tools no-paper">
         <div className="fs-actions">
-          {["IT-1", "IR-2"].map((t) => (
+          {["IT-1", "IR-2", "606", "607"].map((t) => (
             <a
               key={t}
               onClick={(e) => {

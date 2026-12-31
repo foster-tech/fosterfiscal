@@ -1,3 +1,5 @@
+import { vouchers } from "@/lib/gestion/vouchers";
+import { MonthlyBook } from "@/components/monthly-book";
 import { requirePortalContext, canManagePortal } from "@/lib/portal/session";
 import { getReport } from "@/lib/gestion/reports";
 import { Worksheet } from "@/components/worksheet";
@@ -31,6 +33,24 @@ export default async function Reports({
     /^20\d\d-(0[1-9]|1[012])$/.test(params.period)
       ? params.period
       : fallback;
+  if (params.report === "606" || params.report === "607") {
+    const form = params.report;
+    const [records, electronic] = await Promise.all([
+      vouchers(portal.tenant.id, form, period),
+      form === "607" ? getReport(portal.tenant.id, "IT-1", period) : null,
+    ]);
+    return (
+      <MonthlyBook
+        key={form + period}
+        report={form}
+        period={period}
+        name={portal.tenant.legalName}
+        rnc={portal.tenant.rnc}
+        records={records}
+        electronic={electronic?.sales ?? []}
+      />
+    );
+  }
   const data = await getReport(portal.tenant.id, report, period);
   return (
     <Worksheet

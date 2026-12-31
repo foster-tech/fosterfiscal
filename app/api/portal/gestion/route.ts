@@ -1,3 +1,5 @@
+import { writeVoucher } from "@/lib/gestion/vouchers";
+import { InvalidVoucher } from "@/lib/gestion/formats";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import {
@@ -29,6 +31,29 @@ export async function POST(req: NextRequest) {
     )
       throw new PortalHttpError(400, "Solicitud inválida.");
     const data = await req.json();
+    if (data?.action === "voucher") {
+      try {
+        await writeVoucher(tenant.id, user.id, data);
+      } catch (e) {
+        if (e instanceof InvalidVoucher || e instanceof z.ZodError)
+          return Response.json(
+            {
+              error:
+                e instanceof InvalidVoucher
+                  ? e.message
+                  : "Verifica los datos del comprobante.",
+            },
+            { status: 400 },
+          );
+        if ((e as { code?: string })?.code === "23505")
+          return Response.json(
+            { error: "El comprobante ya está registrado para este período." },
+            { status: 409 },
+          );
+        throw e;
+      }
+      return Response.json({ ok: true }, { headers });
+    }
     if (data?.action === "tax")
       return Response.json(
         { version: await saveTax(tenant.id, user.id, data) },
