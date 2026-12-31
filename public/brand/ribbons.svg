@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1586 790" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="silk" x1="0" x2="1" y1=".2" y2=".5">
+      <stop stop-color="#3d08c0"/><stop offset=".25" stop-color="#7121fc"/><stop offset=".57" stop-color="#ba60ff"/><stop offset=".73" stop-color="#f9eaff"/><stop offset=".8" stop-color="#d794ff"/><stop offset="1" stop-color="#6c0ade"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".22" y1=".15" x2=".69" y2=".95">
+      <stop stop-color="#25007d"/><stop offset=".26" stop-color="#5700db"/><stop offset=".45" stop-color="#a642ff"/><stop offset=".53" stop-color="#de95ff"/><stop offset=".64" stop-color="#8b26fb"/><stop offset="1" stop-color="#320098"/>
+    </linearGradient>
+    <linearGradient id="lime" x1="0" x2=".8" y1=".8" y2=".2">
+      <stop stop-color="#ecff6b"/><stop offset=".55" stop-color="#e7f724"/><stop offset="1" stop-color="#9da800"/>
+    </linearGradient>
+    <linearGradient id="turn" x1=".2" y1="1" x2=".88" y2=".06">
+      <stop stop-color="#3000b0"/><stop offset=".31" stop-color="#7911fa"/><stop offset=".63" stop-color="#ce87ff"/><stop offset=".77" stop-color="#f6e7ff"/><stop offset="1" stop-color="#9641ff"/>
+    </linearGradient>
+    <linearGradient id="bottom" x1=".35" x2=".72" y1=".75" y2=".2">
+      <stop stop-color="#731bfa"/><stop offset=".26" stop-color="#b764ff"/><stop offset=".45" stop-color="#efceff"/><stop offset=".61" stop-color="#b576ff"/><stop offset="1" stop-color="#6908e0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#lime)" d="M90 294Q331 242 332 132L107 150Z"/>
+  <path fill="url(#fold)" d="M-20 452C38 352 159 170 286 207L53 125-40 212Z"/>
+  <path fill="url(#silk)" stroke="#b460ff" stroke-width="2" d="M-10 111C177 29 343 31 337 119Q336 164 269 228C323 166 108 188-10 250Z"/>
+  <path fill="url(#fold)" d="M-30 509Q106 656 100 812H156L239 673 30 487Z"/>
+  <path fill="url(#turn)" stroke="#d29aff" stroke-width="2" d="M-10 409C211 479 274 596 238 673L165 810C203 714 115 611-10 567Z"/>
+  <path fill="url(#lime)" d="M1380 693Q1452 604 1620 475V621Z"/>
+  <path fill="url(#bottom)" stroke="#b750ff" stroke-width="2" d="M1620 526Q1451 601 1290 793H1427Q1482 724 1617 700Z"/>
+  <path fill="url(#fold)" stroke="#af4fff" stroke-width="2" d="M1607 384Q1444 354 1343 235L1254 324C1206 451 1464 461 1607 555Z"/>
+  <path fill="url(#turn)" stroke="#b04cff" stroke-width="2" d="M1601 6C1363 74 1187 306 1264 385Q1294 426 1350 445C1247 358 1418 210 1601 163Z"/>
+</svg>

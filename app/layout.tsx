@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./home.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "FosterFiscal — Facturación electrónica sin complicaciones",
-    template: "%s · FosterFiscal",
+    default: "Fiscal Simple — Facturación electrónica sin complicaciones",
+    template: "%s · Fiscal Simple",
   },
   description: "Emite, consulta y conecta facturas electrónicas con la DGII en un entorno seguro y multiempresa.",
 };

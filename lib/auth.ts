@@ -44,7 +44,7 @@ function authBaseUrl(): string {
 }
 
 export const auth = betterAuth({
-  appName: "FosterFiscal",
+  appName: "Fiscal Simple",
   baseURL: authBaseUrl(),
   secret: authSecret(),
   database: authPool(),

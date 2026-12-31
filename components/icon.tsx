@@ -1,7 +1,7 @@
 import type { SVGProps } from "react";
 
 export type IconName =
-  | "arrow" | "check" | "chevron" | "code" | "dashboard" | "document"
+  | "box" | "layers" | "arrow" | "check" | "chevron" | "code" | "dashboard" | "document"
   | "eye" | "key" | "logout" | "menu" | "palette" | "plus" | "search"
   | "settings" | "shield" | "spark" | "user" | "x";
 
@@ -9,6 +9,8 @@ export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconN
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...props}>
+      {name === "box" && <path {...common} d="m12 2 9 5v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5" />}
+      {name === "layers" && <path {...common} d="M2 7l10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5" />}
       {name === "arrow" && <><path {...common} d="M5 12h14M14 7l5 5-5 5" /></>}
       {name === "check" && <><path {...common} d="m5 12 4 4L19 6" /></>}
       {name === "chevron" && <><path {...common} d="m9 18 6-6-6-6" /></>}

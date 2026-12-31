@@ -1,17 +1,52 @@
 import Link from "next/link";
+import styles from "./brand-mark.module.css";
 
-export function BrandMark({ compact = false, href = "/" }: { compact?: boolean; href?: string }) {
+type BrandProps = {
+  compact?: boolean;
+  href?: string;
+  inverse?: boolean;
+};
+
+export function BrandMark({ compact = false, href = "/", inverse }: BrandProps) {
   return (
-    <Link className="brand" href={href} aria-label="FosterFiscal — inicio">
-      <span className="brand-symbol" aria-hidden="true">
-        <span>F</span>
-        <i />
-      </span>
-      {!compact && (
-        <span className="brand-wordmark">
-          Foster<span>Fiscal</span>
-        </span>
-      )}
+    <Link
+      className={`brand ${styles.mark}`}
+      href={href}
+      aria-label="Fiscal Simple — inicio"
+      data-inverse={inverse}
+      data-compact={compact}
+    >
+      <svg
+        aria-hidden="true"
+        focusable="false"
+        viewBox={compact ? "56 139 359 313" : "56 139 1566 313"}
+        width={compact ? 36 : 185}
+        height={compact ? 31 : 37}
+      >
+        <path fill="var(--fs-sign)" d="M413 141 365 209H220C193 209 179 247 205 247H331C377 247 403 281 391 322 379 368 330 409 280 409H139L58 450 115 346H285C311 346 323 310 297 310H166C121 310 96 273 112 232 130 182 183 141 235 141Z" />
+        {!compact && (
+          <>
+            <g fill="var(--fs-type)" fillRule="evenodd">
+              <path d="M446 364V226Q446 206 466 206H548L531 241H485V268H542L524 302H485V364Z" />
+              <path d="M554 259 590 242V364H554Z" />
+              <path d="M687 258 672 284Q656 274 645 274C633 274 631 285 643 288L658 292C680 298 689 309 689 327 689 351 670 367 643 367 624 367 607 359 595 348L612 323Q629 336 643 336C655 336 657 324 645 321L629 317C609 311 599 301 599 284 599 259 617 245 645 245Q668 245 687 258Z" />
+              <path d="M790 259 772 289Q763 279 752 279C738 279 728 290 728 305S738 331 752 331Q763 331 772 321L790 349C780 360 766 366 751 366 717 366 692 339 692 305S717 245 751 245Q773 245 790 259Z" />
+              <path d="M799 250Q818 243 838 243C874 243 893 260 893 293V364H858V355Q847 366 830 366C805 366 789 349 789 327 789 298 816 282 857 293 857 272 834 269 812 278ZM857 316C843 309 825 313 825 327 825 344 857 342 857 324Z" />
+              <path d="M905 210 942 191V364H905Z" />
+              <path d="M1089 218 1071 249Q1053 238 1038 238C1020 238 1016 254 1031 259L1058 268C1081 276 1091 290 1091 312 1091 344 1067 367 1032 367Q999 367 977 343L998 312C1006 321 1022 330 1035 330 1053 330 1057 310 1038 303L1015 296C992 288 981 275 981 253 981 221 1005 203 1039 203Q1066 203 1089 218Z" />
+              <path d="M1102 259 1138 242V364H1102Z" />
+              <path d="M1150 247H1186V259C1199 241 1230 239 1245 262 1266 235 1320 238 1320 288V364H1283V296C1283 274 1254 274 1254 296V364H1217V296C1217 274 1187 274 1187 296V364H1150Z" />
+              <path d="M1331 247H1368V259Q1380 245 1399 245C1428 245 1448 270 1448 305 1448 340 1428 366 1399 366Q1380 366 1368 352V393L1331 412ZM1367 305C1367 340 1411 340 1411 305 1411 271 1367 271 1367 305Z" />
+              <path d="M1455 210 1492 191V364H1455Z" />
+              <path d="M1618 315H1536C1542 337 1571 343 1595 324L1613 346Q1596 366 1564 366C1526 366 1499 341 1499 305 1499 269 1524 243 1559 243 1599 243 1623 273 1618 315ZM1535 292H1583C1578 266 1541 266 1535 292Z" />
+            </g>
+            <g fill="var(--fs-dot)">
+              <circle cx="572" cy="216" r="22" />
+              <circle cx="1120" cy="216" r="22" />
+            </g>
+          </>
+        )}
+      </svg>
     </Link>
   );
 }

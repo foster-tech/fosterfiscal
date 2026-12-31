@@ -1,0 +1,50 @@
+.mark {
+  --fs-sign: #6634e8;
+  --fs-type: #211536;
+  --fs-dot: var(--fs-sign);
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1;
+}
+
+.mark svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.mark[data-inverse="true"],
+:global(.portal-sidebar) .mark:not([data-inverse="false"]),
+:global(.mock-sidebar) .mark:not([data-inverse="false"]),
+:global(.auth-side) .mark:not([data-inverse="false"]),
+:global(.marketing-footer) .mark:not([data-inverse="false"]) {
+  --fs-sign: #e0fc6a;
+  --fs-type: #fff;
+  --fs-dot: #fff;
+}
+
+.mark:focus-visible {
+  outline: 2px solid var(--fs-sign);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+:global(.portal-brand-row) .mark[data-compact="false"] svg {
+  width: 163px;
+}
+
+@media (max-width: 600px) {
+  :global(.marketing-header) .mark[data-compact="false"] svg {
+    width: clamp(108px, 36vw, 163px);
+  }
+}
+
+@media print {
+  .mark[data-compact] {
+    --fs-sign: #000;
+    --fs-type: #000;
+    --fs-dot: #000;
+  }
+}

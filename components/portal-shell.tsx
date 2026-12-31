@@ -9,8 +9,8 @@ import { BrandMark } from "./brand-mark";
 import { Icon, type IconName } from "./icon";
 
 const navigation: Array<{ href: string; label: string; icon: IconName; exact?: boolean }> = [
-  { href: "/dashboard", label: "Resumen", icon: "dashboard", exact: true },
-  { href: "/dashboard/notas", label: "Comprobantes fiscales", icon: "document" },
+  { href: "/dashboard", label: "Inicio", icon: "dashboard", exact: true },
+  { href: "/dashboard/notas", label: "Facturación", icon: "document" },
 ];
 
 const settings: Array<{ href: string; label: string; icon: IconName }> = [
@@ -83,7 +83,7 @@ export function PortalShell({
           <div className="support-card">
             <span><Icon name="spark" /></span>
             <strong>¿Necesitas ayuda?</strong>
-            <small>Comunícate con el equipo de FosterFiscal.</small>
+            <small>Comunícate con el equipo de Fiscal Simple.</small>
             <a href="mailto:suporte@fosterfiscal.com">Contactar soporte</a>
           </div>
           <div className="portal-user">

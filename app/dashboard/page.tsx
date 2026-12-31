@@ -14,7 +14,7 @@ export default async function DashboardPage() {
   const dashboard = await getPortalDashboard(portal.tenant.id);
   const firstName = portal.user.name.split(/\s+/)[0];
   return <div className="portal-page">
-    <header className="page-header"><div><p className="breadcrumb">Portal <Icon name="chevron" /> Resumen</p><h1>Hola, {firstName}. <span>Así está tu operación fiscal.</span></h1><p>Consulta los documentos y la preparación del entorno de {portal.tenant.legalName}.</p></div><Link className="button secondary" href="/dashboard/notas"><Icon name="document" />Ver todos los comprobantes</Link></header>
+    <header className="page-header"><div><p className="breadcrumb">Portal <Icon name="chevron" /> Inicio</p><h1>Hola, {firstName}. <span>Así está tu operación fiscal.</span></h1><p>Consulta los documentos y la preparación del entorno de {portal.tenant.legalName}.</p></div><Link className="button secondary" href="/dashboard/notas"><Icon name="document" />Ver todos los comprobantes</Link></header>
     {!dashboard.fiscal.certificateConfigured && <div className="onboarding-banner"><span><Icon name="shield" /></span><div><strong>Falta completar la configuración fiscal</strong><p>El entorno ya está creado. Agrega el certificado y las secuencias antes de habilitar las transmisiones a la DGII.</p></div><Link className="button light-button" href="/dashboard/configuracoes">Ver pendientes<Icon name="arrow" /></Link></div>}
     <section className="stat-grid">
       <article className="stat-card featured"><div><span><Icon name="document" /></span><small>Facturado en documentos aceptados</small></div><strong>{dop(dashboard.totals.billed)}</strong><p><b>{dashboard.totals.thisMonth}</b> documentos creados este mes</p></article>
@@ -23,7 +23,7 @@ export default async function DashboardPage() {
       <article className="stat-card"><div><span className={dashboard.totals.rejected ? "red" : "green"}><Icon name={dashboard.totals.rejected ? "x" : "shield"} /></span><small>Documentos con errores</small></div><strong>{dashboard.totals.rejected}</strong><p>{dashboard.totals.rejected ? "Requieren tu atención" : "No hay pendientes críticos"}</p></article>
     </section>
     {canManagePortal(portal) && <section className="content-card invoice-assistant">
-      <div className="card-head"><div><h2><Icon name="spark" /> Crear factura con IA</h2><p>Describe la operación, revisa el borrador y confirma la emisión.</p></div>
+      <div className="card-head"><div><h2><Icon name="spark" /> Asistente fiscal</h2><p>Describe la operación, revisa el borrador y confirma la emisión.</p></div>
         <Link href="/dashboard/notas/nueva">Formulario manual</Link></div>
       <FiscalForm action="assistant" label="Preparar borrador">
         <label className="field">Describe tu factura
